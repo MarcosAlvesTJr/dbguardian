@@ -17,13 +17,13 @@ const maxScriptSize = 1 << 20
 
 // The options psql's getopt accepts. Anything not listed is rejected.
 const (
-	shortValueOptions = "cfdhpUoLFRPT"
+	shortValueOptions = "cfdhpUFRPT"
 	shortFlagOptions  = "XAtqeEabnxH1wW0z"
 )
 
 var (
 	longValueOptions = []string{
-		"command", "file", "dbname", "host", "port", "username", "output", "log-file",
+		"command", "file", "dbname", "host", "port", "username",
 		"field-separator", "record-separator", "pset", "table-attr",
 	}
 	longFlagOptions = []string{
@@ -83,6 +83,8 @@ func parseArgs(args []shell.Word) ([]source, error) {
 				return nil, fmt.Errorf("psql --%s is not allowed: it substitutes variables into the SQL", name)
 			case name == "single-step":
 				return nil, errors.New("psql --single-step is interactive and not allowed")
+			case name == "output" || name == "log-file":
+				return nil, fmt.Errorf("psql --%s writes a file and is not allowed", name)
 			case slices.Contains(longValueOptions, name):
 				value, next, err := optionValue(args, i, "--"+name, inline, hasInline)
 				if err != nil {
@@ -126,6 +128,8 @@ func parseArgs(args []shell.Word) ([]source, error) {
 					return nil, errors.New("psql -s is interactive and not allowed")
 				case letter == 'v':
 					return nil, errors.New("psql -v is not allowed: it substitutes variables into the SQL")
+				case letter == 'o' || letter == 'L':
+					return nil, fmt.Errorf("psql -%c writes a file and is not allowed", letter)
 				default:
 					return nil, fmt.Errorf("unsupported psql option -%c", letter)
 				}

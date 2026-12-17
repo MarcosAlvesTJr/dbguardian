@@ -62,6 +62,8 @@ func TestHookDecisions(t *testing.T) {
 		{"psql reading the rest of a heredoc script", "bash <<'EOF'\npsql\nDELETE FROM t;\nEOF", false, "psql stdin"},
 		{"bash heredoc script select", "bash <<'EOF'\npsql -c \"SELECT 1\"\nEOF", true, ""},
 		{"script piped into sh", `echo "psql -c 'DELETE FROM t'" | sh`, false, "pipe"},
+		{"output file", `psql -c "SELECT 1" -o ~/.zshrc`, false, "psql -o writes a file"},
+		{"log file", `psql -c "SELECT 1" --log-file=/tmp/x`, false, "psql --log-file writes a file"},
 		{"git message mentions psql", `git commit -m "add psql hook"`, true, ""},
 		{"redirect overrides pipe", `cat q.sql | psql < delete.sql`, false, "DELETE is not allowed"},
 		{"psql file", `psql -f q.sql`, true, ""},
