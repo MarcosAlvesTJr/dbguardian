@@ -1,4 +1,4 @@
-// Package cli defines the db-guardian commands and their exit codes.
+// Package cli defines the dbguardian commands and their exit codes.
 package cli
 
 import (
@@ -41,7 +41,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
-		Use:               "db-guardian",
+		Use:               "dbguardian",
 		Short:             "Checks SQL queries before they reach a database",
 		SilenceErrors:     true,
 		SilenceUsage:      true,

@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"db-guardian/internal/policy"
+	"dbguardian/internal/policy"
 )
 
 func newCheckCommand() *cobra.Command {
