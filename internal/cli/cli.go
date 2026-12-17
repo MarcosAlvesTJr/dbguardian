@@ -50,6 +50,6 @@ func newRootCommand() *cobra.Command {
 			return errors.New("a command is required")
 		},
 	}
-	root.AddCommand(newCheckCommand())
+	root.AddCommand(newCheckCommand(), newHookCommand())
 	return root
 }
