@@ -38,6 +38,9 @@ const (
 	StdinFile
 	// StdinUnsupported means a redirect this package does not interpret.
 	StdinUnsupported
+	// StdinShellScript means the command runs inside a script that a shell reads
+	// from its stdin, so the command would read the rest of that script.
+	StdinShellScript
 )
 
 // Stdin is the standard input source of a command.
@@ -338,15 +341,18 @@ func (w *walker) commandBuiltin(args []Word, c ctx) error {
 	return w.run(args[i:], c)
 }
 
-// shell handles sh, bash and zsh. Only a script given with -c is followed; a
-// script file or stdin is not read.
+// shell handles sh, bash and zsh. A script given with -c or read from a heredoc
+// or here-string is followed; a script file is not read.
 func (w *walker) shell(args []Word, c ctx) error {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if !a.Literal {
 			return opaque(a.Raw, "the shell arguments are not literal")
 		}
-		if a.Value == "--" || !strings.HasPrefix(a.Value, "-") || a.Value == "-" {
+		if a.Value == "-" || (a.Value == "--" && i+1 == len(args)) {
+			break
+		}
+		if a.Value == "--" || !strings.HasPrefix(a.Value, "-") {
 			return nil
 		}
 		if strings.HasPrefix(a.Value, "--") {
@@ -366,6 +372,21 @@ func (w *walker) shell(args []Word, c ctx) error {
 		if strings.Contains(letters, "o") {
 			i++
 		}
+	}
+	return w.stdinShellScript(c)
+}
+
+func (w *walker) stdinShellScript(c ctx) error {
+	switch c.stdin.Kind {
+	case StdinHeredoc, StdinHereString:
+		if !c.stdin.Word.Literal {
+			return opaque(c.stdin.Word.Raw, "the shell script is not literal")
+		}
+		return w.parseAndWalk(c.stdin.Word.Value, ctx{container: c.container, stdin: Stdin{Kind: StdinShellScript}})
+	case StdinPipe:
+		return opaque(w.src, "the shell script comes from a pipe")
+	case StdinFile:
+		return opaque(w.src, "the shell script comes from a file")
 	}
 	return nil
 }

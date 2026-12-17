@@ -180,6 +180,8 @@ func stdinScript(stdin shell.Stdin, cwd string) (string, error) {
 		return "", errors.New("SQL comes from a pipe; pass it with -c or a heredoc")
 	case shell.StdinUnsupported:
 		return "", errors.New("unsupported stdin redirect; pass the SQL with -c or a heredoc")
+	case shell.StdinShellScript:
+		return "", errors.New("psql would read the rest of the shell script; pass the SQL with -c or a heredoc")
 	case shell.StdinHeredoc, shell.StdinHereString:
 		if !stdin.Word.Literal {
 			return "", errors.New("SQL is not literal")

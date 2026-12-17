@@ -115,6 +115,15 @@ func TestFind(t *testing.T) {
 		{"directory named psql", `cd psql && mkdir psql`, 0, false, ""},
 		{"pull request title mentions psql", `gh pr create --title "add psql hook"`, 0, false, ""},
 		{"psql after a separator in a string", `ssh host "cd /tmp; psql -c 'SELECT 1'"`, 0, true, "ssh"},
+
+		{"bash heredoc script", "bash <<'EOF'\npsql -c \"DELETE FROM t\"\nEOF\n", 1, false, ""},
+		{"sh heredoc script in docker exec", "docker exec -i db sh <<EOF\npsql -c \"DELETE FROM t\"\nEOF\n", 1, false, ""},
+		{"bash here-string script", `bash <<< "psql -c 'SELECT 1'"`, 1, false, ""},
+		{"bash heredoc script without psql", "bash <<'EOF'\nls -la\nEOF\n", 0, false, ""},
+		{"bash heredoc script not literal", "bash <<EOF\npsql -c \"$Q\"\nEOF\n", 0, true, "not literal"},
+		{"script piped into sh", `echo "psql -c 'DELETE FROM t'" | sh`, 0, true, "pipe"},
+		{"script without psql piped into sh", `echo "ls -la" | sh`, 0, false, ""},
+		{"interactive shell", `docker exec -it db bash`, 0, false, ""},
 	}
 
 	for _, tc := range cases {
