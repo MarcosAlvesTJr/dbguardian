@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -219,6 +220,36 @@ func (w *walker) run(words []Word, c ctx) error {
 				return errors.New("psql in xargs is not allowed because xargs supplies its arguments on stdin")
 			}
 		}
+		return nil
+	}
+	return unknown(name, args)
+}
+
+// Commands that never run their arguments as a command, so a psql argument is only text.
+var nonExecuting = map[string]bool{
+	"echo": true, "printf": true, "git": true, "gh": true, "grep": true, "egrep": true, "fgrep": true,
+	"rg": true, "man": true, "which": true, "whereis": true, "type": true,
+	"cat": true, "less": true, "head": true, "tail": true, "ls": true, "wc": true,
+	"cd": true, "pushd": true, "mkdir": true, "touch": true, "cp": true, "mv": true, "rm": true,
+	"go": true, "open": true, "code": true, "zed": true,
+}
+
+// psqlCommand matches psql where it would run as a command: the bare name or an
+// absolute path, alone or at the start of a command inside a string. A relative
+// path such as ./internal/psql is a file, not the client.
+var psqlCommand = regexp.MustCompile("(^|[\\s;&|()`'\"])(/[^\\s;&|()`'\"]*/)?psql($|[\\s;&|)`'\"])")
+
+// unknown denies a command this package does not follow when an argument
+// mentions psql, because a wrapper list can never include every command that
+// runs another one (nohup, find -exec, ssh, kubectl exec, ...).
+func unknown(name string, args []Word) error {
+	if nonExecuting[name] {
+		return nil
+	}
+	for _, a := range args {
+		if psqlCommand.MatchString(a.Raw) {
+			return fmt.Errorf("psql passed to %s cannot be checked; run psql directly", name)
+		}
 	}
 	return nil
 }
@@ -238,7 +269,7 @@ func (w *walker) docker(name string, args []Word, c ctx) error {
 			return w.containerExec(args[2:], composeExecOptions, c)
 		}
 	}
-	return nil
+	return unknown(name, args)
 }
 
 func (w *walker) compose(args []Word, c ctx) error {
@@ -248,7 +279,7 @@ func (w *walker) compose(args []Word, c ctx) error {
 	if args[0].Value == "exec" {
 		return w.containerExec(args[1:], composeExecOptions, c)
 	}
-	return nil
+	return unknown("docker-compose", args)
 }
 
 // containerExec handles docker exec and docker compose exec: the next word after

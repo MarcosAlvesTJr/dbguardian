@@ -93,6 +93,28 @@ func TestFind(t *testing.T) {
 		{"heredoc into docker exec", "docker exec -i db psql -U app <<'SQL'\nSELECT 1;\nSELECT 2;\nSQL\n", 1, false, ""},
 		{"heredoc inherited through sh -c", "docker exec -i db sh -c \"psql\" <<'SQL'\nSELECT 1;\nSQL\n", 1, false, ""},
 		{"pipe into psql", `cat q.sql | psql`, 1, false, ""},
+
+		{"nohup", `nohup psql -c "DELETE FROM t"`, 0, true, "nohup"},
+		{"watch", `watch psql -c "DELETE FROM t"`, 0, true, "watch"},
+		{"stdbuf", `stdbuf -oL psql -c "DELETE FROM t"`, 0, true, "stdbuf"},
+		{"find -exec", `find . -name x -exec psql -c "DELETE FROM t" \;`, 0, true, "find"},
+		{"docker run", `docker run --rm postgres psql -h db -c "DELETE FROM t"`, 0, true, "docker"},
+		{"docker compose run", `docker compose run db psql -c "DELETE FROM t"`, 0, true, "docker"},
+		{"docker-compose run", `docker-compose run db psql -c "DELETE FROM t"`, 0, true, "docker-compose"},
+		{"kubectl exec", `kubectl exec pod -- psql -c "DELETE FROM t"`, 0, true, "kubectl"},
+		{"ssh", `ssh host "psql -c 'DELETE FROM t'"`, 0, true, "ssh"},
+		{"psql path as argument", `nohup /usr/bin/psql -c "SELECT 1"`, 0, true, "nohup"},
+		{"unknown command without psql", `nohup ls -la`, 0, false, ""},
+		{"docker run without psql", `docker run --rm alpine ls`, 0, false, ""},
+		{"echo mentions psql", `echo psql is great`, 0, false, ""},
+		{"git message mentions psql", `git commit -m "add psql hook"`, 0, false, ""},
+		{"grep for psql", `grep -rn psql internal`, 0, false, ""},
+		{"psql in a longer word", `nohup cat psql-notes.md`, 0, false, ""},
+		{"relative path containing psql", `go test ./internal/psql/...`, 0, false, ""},
+		{"relative path containing psql for an unknown command", `nohup ls internal/psql`, 0, false, ""},
+		{"directory named psql", `cd psql && mkdir psql`, 0, false, ""},
+		{"pull request title mentions psql", `gh pr create --title "add psql hook"`, 0, false, ""},
+		{"psql after a separator in a string", `ssh host "cd /tmp; psql -c 'SELECT 1'"`, 0, true, "ssh"},
 	}
 
 	for _, tc := range cases {
