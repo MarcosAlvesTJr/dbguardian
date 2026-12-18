@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"dbguardian/internal/cli/exitcode"
 	"dbguardian/internal/policy"
 )
 
@@ -19,7 +20,7 @@ func newCheckCommand() *cobra.Command {
 				return err
 			}
 			if err := policy.Check(sql); err != nil {
-				return rejectedError{err}
+				return exitcode.RejectedError{Reason: err}
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "allowed")
 			return nil

@@ -7,39 +7,30 @@ import (
 	"io"
 
 	"github.com/spf13/cobra"
+
+	"dbguardian/internal/cli/connectioncmd"
+	"dbguardian/internal/cli/exitcode"
 )
-
-const (
-	exitAllowed  = 0
-	exitRejected = 1
-	exitUsage    = 2
-)
-
-type rejectedError struct{ reason error }
-
-func (e rejectedError) Error() string { return "rejected: " + e.reason.Error() }
 
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	root := newRootCommand()
+	root := newRootCommand(connectioncmd.SystemDeps())
 	root.SetArgs(protectLeadingComment(args))
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
 	cmd, err := root.ExecuteC()
-	if err == nil {
-		return exitAllowed
+	code := exitcode.Of(err)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
 	}
-
-	fmt.Fprintln(stderr, err)
-	if _, ok := errors.AsType[rejectedError](err); ok {
-		return exitRejected
+	if code == exitcode.Usage {
+		fmt.Fprint(stderr, cmd.UsageString())
 	}
-	fmt.Fprint(stderr, cmd.UsageString())
-	return exitUsage
+	return code
 }
 
-func newRootCommand() *cobra.Command {
+func newRootCommand(d connectioncmd.Deps) *cobra.Command {
 	root := &cobra.Command{
 		Use:               "dbguardian",
 		Short:             "Checks SQL queries before they reach a database",
@@ -50,6 +41,6 @@ func newRootCommand() *cobra.Command {
 			return errors.New("a command is required")
 		},
 	}
-	root.AddCommand(newCheckCommand(), newHookCommand())
+	root.AddCommand(newCheckCommand(), newHookCommand(), connectioncmd.New(d))
 	return root
 }
