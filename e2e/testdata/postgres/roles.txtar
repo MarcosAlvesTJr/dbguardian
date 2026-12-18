@@ -1,0 +1,32 @@
+# A superuser is refused for the read levels, and nothing is saved.
+env DBGUARDIAN_E2E_PASSWORD=super-secret
+exits 1 dbguardian connection add super --host $PGHOST --port $PGPORT --database app --user dbg_super
+stderr 'superuser'
+! exists store.json
+! exists config/connections.toml
+
+# A role that can write is accepted for read with a warning.
+env DBGUARDIAN_E2E_PASSWORD=rw-secret
+exits 0 dbguardian connection add rw-read --host $PGHOST --port $PGPORT --database app --user dbg_rw
+stderr 'warning: role dbg_rw can change data'
+
+exits 0 dbguardian connection add rw-write --host $PGHOST --port $PGPORT --database app --user dbg_rw --level write
+! stderr .
+
+# ddl needs a role that can create objects.
+exits 1 dbguardian connection add rw-ddl --host $PGHOST --port $PGPORT --database app --user dbg_rw --level ddl
+stderr 'cannot create'
+
+env DBGUARDIAN_E2E_PASSWORD=owner-secret
+exits 0 dbguardian connection add owner-ddl --host $PGHOST --port $PGPORT --database app --user dbg_owner --level ddl
+
+# write needs a role that can change data.
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 1 dbguardian connection add ro-write --host $PGHOST --port $PGPORT --database app --user dbg_ro --level write
+stderr 'cannot write'
+
+exits 0 dbguardian connection list
+stdout 'rw-read +read'
+stdout 'rw-write +write'
+stdout 'owner-ddl +ddl'
+! stdout 'super|rw-ddl|ro-write'

@@ -1,0 +1,28 @@
+# A wrong password is a failure, not a rejection, and nothing is saved.
+env DBGUARDIAN_E2E_PASSWORD=wrong
+exits 3 dbguardian connection add app --host $PGHOST --port $PGPORT --database app --user dbg_ro
+stderr 'cannot connect'
+! exists store.json
+
+# So is a database that cannot be reached.
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 3 dbguardian connection add app --host 127.0.0.1 --port 1 --database app --user dbg_ro
+stderr 'cannot connect'
+
+# A refused authentication saves nothing.
+env DBGUARDIAN_E2E_AUTH=deny
+exits 1 dbguardian connection add app --host $PGHOST --port $PGPORT --database app --user dbg_ro
+stderr 'authentication canceled'
+! exists store.json
+env DBGUARDIAN_E2E_AUTH=
+
+# Without a terminal there is no way to give the password.
+env DBGUARDIAN_E2E_PASSWORD=
+exits 3 dbguardian connection add app --host $PGHOST --port $PGPORT --database app --user dbg_ro
+stderr 'no terminal'
+
+# Mistakes in the command are usage errors.
+exits 2 dbguardian connection add app --database app
+stderr '"user" not set'
+exits 2 dbguardian connection test nope
+stderr 'unknown connection'

@@ -1,0 +1,20 @@
+# Allowed SQL prints "allowed" and exits 0.
+exits 0 dbguardian check 'SELECT id FROM orders WHERE id = 1'
+stdout '^allowed$'
+
+# Rejected SQL exits 1 with the reason on stderr.
+exits 1 dbguardian check 'DELETE FROM orders'
+stderr 'DELETE is not allowed'
+! stdout .
+
+# SQL can come from stdin.
+stdin query.sql
+exec dbguardian check
+stdout '^allowed$'
+
+# A missing command is a usage error.
+exits 2 dbguardian
+stderr 'a command is required'
+
+-- query.sql --
+SELECT count(*) FROM orders;

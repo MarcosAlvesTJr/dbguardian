@@ -1,0 +1,20 @@
+# A read-only role at level read is accepted.
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 0 dbguardian connection add app-ro --host $PGHOST --port $PGPORT --database app --user dbg_ro --description 'App, read only'
+stdout 'connected as dbg_ro to PostgreSQL 17'
+stdout 'added connection app-ro with level read'
+! stderr .
+
+# The config file keeps only the safe fields; the rest is in the store.
+grep 'description = "App, read only"' config/connections.toml
+grep 'level = "read"' config/connections.toml
+! grep 'ro-secret' config/connections.toml
+! grep 'dbg_ro' config/connections.toml
+! grep $PGPORT config/connections.toml
+grep 'ro-secret' store.json
+
+exits 0 dbguardian connection test app-ro
+stdout 'connection app-ro works with level read'
+
+exits 2 dbguardian connection add app-ro --host $PGHOST --port $PGPORT --database app --user dbg_ro
+stderr 'already exists'

@@ -1,0 +1,53 @@
+# Allowed commands print nothing and exit 0.
+stdin select.json
+exec dbguardian hook
+! stdout .
+
+stdin other-tool.json
+exec dbguardian hook
+! stdout .
+
+# Denied commands print the deny decision and still exit 0, as Claude Code expects.
+stdin delete.json
+exec dbguardian hook
+stdout '"permissionDecision":"deny"'
+stdout '"hookEventName":"PreToolUse"'
+stdout 'DELETE is not allowed'
+
+stdin docker-heredoc.json
+exec dbguardian hook
+stdout 'UPDATE is not allowed'
+
+stdin rtk.json
+exec dbguardian hook
+stdout 'only SELECT'
+
+stdin output-file.json
+exec dbguardian hook
+stdout 'psql -o writes a file'
+
+stdin bash-heredoc.json
+exec dbguardian hook
+stdout 'DELETE is not allowed'
+
+# Input it cannot read is denied, never allowed.
+stdin invalid.json
+exec dbguardian hook
+stdout 'invalid hook input'
+
+-- select.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"psql -c \"SELECT 1\""}}
+-- other-tool.json --
+{"cwd":"/tmp","tool_name":"Read","tool_input":{"file_path":"/tmp/x"}}
+-- delete.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"psql -d app -c \"DELETE FROM orders\""}}
+-- docker-heredoc.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"docker exec -i db psql -U app <<'SQL'\nUPDATE orders SET total = 0;\nSQL"}}
+-- rtk.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"rtk psql -c \"DROP TABLE orders\""}}
+-- output-file.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"psql -c \"SELECT 1\" -o ~/.zshrc"}}
+-- bash-heredoc.json --
+{"cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"bash <<'EOF'\npsql -c \"DELETE FROM orders\"\nEOF"}}
+-- invalid.json --
+{"tool_name":"Bash","tool_input":

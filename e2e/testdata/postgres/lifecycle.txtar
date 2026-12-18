@@ -1,0 +1,44 @@
+mkdir acme/api
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 0 dbguardian connection add acme-ro --host $PGHOST --port $PGPORT --database app --user dbg_ro --project acme --default
+env DBGUARDIAN_E2E_PASSWORD=rw-secret
+exits 0 dbguardian connection add acme-rw --host $PGHOST --port $PGPORT --database app --user dbg_rw --level write --env staging --project acme
+
+# list marks the connections mapped to the current folder, also in a subfolder.
+exits 0 dbguardian connection list
+! stdout '\*'
+cd acme/api
+exits 0 dbguardian connection list
+stdout '\* +acme-ro +read +local +yes'
+stdout '\* +acme-rw +write +staging'
+cd $WORK
+
+# Changing the level checks the role again; a refused change is not saved.
+exits 1 dbguardian connection edit acme-ro --level write
+stderr 'cannot write'
+exits 0 dbguardian connection list
+stdout 'acme-ro +read'
+
+exits 0 dbguardian connection edit acme-ro --description 'Acme app'
+stdout 'changed connection acme-ro'
+exits 0 dbguardian connection list
+stdout 'Acme app'
+
+# A production connection cannot be a default.
+exits 2 dbguardian connection edit acme-rw --env production --add-project acme/api --default
+stderr 'production connection cannot be a default'
+
+# A new password that does not work is not saved.
+env DBGUARDIAN_E2E_PASSWORD=wrong
+exits 3 dbguardian connection set-password acme-ro
+exits 0 dbguardian connection test acme-ro
+
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 0 dbguardian connection set-password acme-ro
+stdout 'changed the password of connection acme-ro'
+
+exits 0 dbguardian connection remove acme-ro
+! grep 'acme-ro' store.json
+! grep 'acme-ro' config/connections.toml
+exits 2 dbguardian connection test acme-ro
+stderr 'unknown connection'
