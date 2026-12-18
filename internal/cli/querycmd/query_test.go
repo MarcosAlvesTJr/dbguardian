@@ -139,6 +139,9 @@ func TestQueryErrors(t *testing.T) {
 		{"unknown connection", nil, []string{"--db", "nope", "SELECT 1"}, 2, "unknown connection", false},
 		{"settings missing", nil, []string{"--db", "gone", "SELECT 1"}, 3, "not found", false},
 		{"database error", func(h *harness) { h.runErr = errors.New("SQL error 42P01") }, []string{"SELECT 1"}, 3, "42P01", true},
+		{"over the cost limit", func(h *harness) {
+			h.runErr = &query.CostError{Cost: 2_000_000, Limit: 100_000, Steps: []string{"Seq Scan on public.orders, cost 2,000,000, 9 rows"}}
+		}, []string{"SELECT * FROM orders"}, 1, "over the limit of 100,000 (connection acme, level read)\nMost expensive steps, by the cost of the step alone:\n  Seq Scan on public.orders", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

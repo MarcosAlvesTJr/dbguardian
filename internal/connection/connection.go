@@ -68,14 +68,16 @@ type Limits struct {
 	Timeout        time.Duration `json:"timeout,omitempty"`
 	MaxRows        int           `json:"max_rows,omitempty"`
 	MaxChangedRows int           `json:"max_changed_rows,omitempty"`
+	// MaxCost is the highest planner cost estimate a query may have.
+	MaxCost float64 `json:"max_cost,omitempty"`
 }
 
 var defaultLimits = map[Level]Limits{
-	LevelSchema:  {Timeout: 5 * time.Second, MaxRows: 500},
-	LevelRead:    {Timeout: 10 * time.Second, MaxRows: 500},
-	LevelAnalyze: {Timeout: 60 * time.Second, MaxRows: 5000},
-	LevelWrite:   {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100},
-	LevelDDL:     {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100},
+	LevelSchema:  {Timeout: 5 * time.Second, MaxRows: 500, MaxCost: 100_000},
+	LevelRead:    {Timeout: 10 * time.Second, MaxRows: 500, MaxCost: 100_000},
+	LevelAnalyze: {Timeout: 60 * time.Second, MaxRows: 5000, MaxCost: 10_000_000},
+	LevelWrite:   {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100, MaxCost: 100_000},
+	LevelDDL:     {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100, MaxCost: 100_000},
 }
 
 // EffectiveLimits returns the connection's limits, with the level defaults
@@ -90,6 +92,9 @@ func (s Settings) EffectiveLimits() Limits {
 	}
 	if s.Limits.MaxChangedRows > 0 {
 		l.MaxChangedRows = s.Limits.MaxChangedRows
+	}
+	if s.Limits.MaxCost > 0 {
+		l.MaxCost = s.Limits.MaxCost
 	}
 	return l
 }

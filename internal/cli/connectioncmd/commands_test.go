@@ -134,7 +134,7 @@ func (h *harness) mustAdd(args ...string) {
 func TestConnectionAdd(t *testing.T) {
 	h := newHarness(t)
 	code, stdout, stderr := h.run("connection", "add", "acme-local", "--database", "acme", "--user", "acme_ro",
-		"--port", "5433", "--description", "Acme app", "--project", ".", "--default", "--timeout", "30s", "--max-rows", "1000")
+		"--port", "5433", "--description", "Acme app", "--project", ".", "--default", "--timeout", "30s", "--max-rows", "1000", "--max-cost", "2500")
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
@@ -148,7 +148,7 @@ func TestConnectionAdd(t *testing.T) {
 	s := h.store.items["acme-local"]
 	if s.Host != "localhost" || s.Port != 5433 || s.Database != "acme" || s.User != "acme_ro" ||
 		s.Password != "secret" || s.SSLMode != "prefer" || s.Level != connection.LevelRead ||
-		s.Limits.Timeout.String() != "30s" || s.Limits.MaxRows != 1000 {
+		s.Limits.Timeout.String() != "30s" || s.Limits.MaxRows != 1000 || s.Limits.MaxCost != 2500 {
 		t.Errorf("stored settings = %+v", s)
 	}
 	if len(h.inspected) != 1 || h.inspected[0].Password != "secret" {

@@ -3,9 +3,11 @@ package querycmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -53,6 +55,10 @@ func New(d Deps) *cobra.Command {
 				return exitcode.RejectedError{Reason: fmt.Errorf("%w (connection %s, level %s)", err, name, settings.Level)}
 			}
 			result, err := d.run(cmd.Context(), settings, stmt, cmd.OutOrStdout())
+			if costErr, ok := errors.AsType[*query.CostError](err); ok {
+				summary, details, _ := strings.Cut(costErr.Error(), "\n")
+				return exitcode.RejectedError{Reason: fmt.Errorf("%s (connection %s, level %s)\n%s", summary, name, settings.Level, details)}
+			}
 			if err != nil {
 				return exitcode.FailedError{Err: err}
 			}

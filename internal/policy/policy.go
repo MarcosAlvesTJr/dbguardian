@@ -37,6 +37,10 @@ type Statement struct {
 	// comments or anything after the statement.
 	SQL  string
 	Kind Kind
+	// Query is the deparsed query that runs and must pass the cost check: the
+	// statement itself, or the query of EXPLAIN ANALYZE. It is empty when
+	// nothing runs, as with SHOW or a plain EXPLAIN.
+	Query string
 }
 
 // Check returns nil when sql is a single read-only statement, or the reason it is rejected.
@@ -78,7 +82,39 @@ func Prepare(sql string, opts Options) (Statement, error) {
 	if err != nil {
 		return Statement{}, fmt.Errorf("cannot rebuild the statement: %w", err)
 	}
-	return Statement{SQL: deparsed, Kind: kind}, nil
+	query, err := costQuery(tree, kind, deparsed)
+	if err != nil {
+		return Statement{}, err
+	}
+	return Statement{SQL: deparsed, Kind: kind, Query: query}, nil
+}
+
+func costQuery(tree *pgquery.ParseResult, kind Kind, deparsed string) (string, error) {
+	switch kind {
+	case KindQuery:
+		return deparsed, nil
+	case KindExplain:
+		explain := tree.Stmts[0].Stmt.GetExplainStmt()
+		if !hasAnalyze(explain) {
+			return "", nil
+		}
+		query, err := pgquery.Deparse(&pgquery.ParseResult{Version: tree.Version, Stmts: []*pgquery.RawStmt{{Stmt: explain.Query}}})
+		if err != nil {
+			return "", fmt.Errorf("cannot rebuild the query of EXPLAIN ANALYZE: %w", err)
+		}
+		return query, nil
+	}
+	return "", nil
+}
+
+// hasAnalyze counts ANALYZE false too, so the query is checked whenever it might run.
+func hasAnalyze(explain *pgquery.ExplainStmt) bool {
+	for _, option := range explain.Options {
+		if option.GetDefElem().GetDefname() == "analyze" {
+			return true
+		}
+	}
+	return false
 }
 
 func statementKind(stmt *pgquery.Node) (Kind, error) {
@@ -144,10 +180,8 @@ func (c checker) checkNode(node any) error {
 			return errors.New("row locks (FOR UPDATE, FOR SHARE) are not allowed")
 		}
 	case *pgquery.ExplainStmt:
-		for _, option := range n.Options {
-			if option.GetDefElem().GetDefname() == "analyze" && !c.opts.AllowExplainAnalyze {
-				return errors.New("EXPLAIN ANALYZE is not allowed because it executes the query")
-			}
+		if hasAnalyze(n) && !c.opts.AllowExplainAnalyze {
+			return errors.New("EXPLAIN ANALYZE is not allowed because it executes the query")
 		}
 	case *pgquery.FuncCall:
 		if len(n.Funcname) == 0 {

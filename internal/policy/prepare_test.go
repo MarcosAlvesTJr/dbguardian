@@ -30,6 +30,27 @@ func TestPrepareKindAndDeparse(t *testing.T) {
 	}
 }
 
+func TestPrepareCostQuery(t *testing.T) {
+	opts := Options{AllowExplainAnalyze: true}
+	cases := map[string]string{
+		"select id from orders; -- c":             "SELECT id FROM orders",
+		"EXPLAIN SELECT * FROM orders":            "",
+		"EXPLAIN ANALYZE SELECT * FROM orders":    "SELECT * FROM orders",
+		"EXPLAIN (ANALYZE false) SELECT 1":        "SELECT 1",
+		"EXPLAIN (BUFFERS, ANALYZE) TABLE orders": "SELECT * FROM orders",
+		"SHOW work_mem":                           "",
+	}
+	for sql, want := range cases {
+		stmt, err := Prepare(sql, opts)
+		if err != nil {
+			t.Fatalf("Prepare(%q) = %v", sql, err)
+		}
+		if stmt.Query != want {
+			t.Errorf("Prepare(%q).Query = %q, want %q", sql, stmt.Query, want)
+		}
+	}
+}
+
 func TestPrepareExplainAnalyze(t *testing.T) {
 	for _, sql := range []string{"EXPLAIN ANALYZE SELECT * FROM orders", "EXPLAIN (ANALYZE, BUFFERS) SELECT 1"} {
 		if _, err := Prepare(sql, Options{}); err == nil || !strings.Contains(err.Error(), "EXPLAIN ANALYZE") {

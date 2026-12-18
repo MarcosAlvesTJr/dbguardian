@@ -227,11 +227,11 @@ func TestCheckRole(t *testing.T) {
 
 func TestEffectiveLimits(t *testing.T) {
 	s := Settings{Level: LevelAnalyze}
-	if got := s.EffectiveLimits(); got.Timeout != 60*time.Second || got.MaxRows != 5000 || got.MaxChangedRows != 0 {
+	if got := s.EffectiveLimits(); got.Timeout != 60*time.Second || got.MaxRows != 5000 || got.MaxChangedRows != 0 || got.MaxCost != 10_000_000 {
 		t.Errorf("analyze defaults = %+v", got)
 	}
-	s = Settings{Level: LevelWrite, Limits: Limits{MaxRows: 20}}
-	if got := s.EffectiveLimits(); got.Timeout != 10*time.Second || got.MaxRows != 20 || got.MaxChangedRows != 100 {
+	s = Settings{Level: LevelWrite, Limits: Limits{MaxRows: 20, MaxCost: 500}}
+	if got := s.EffectiveLimits(); got.Timeout != 10*time.Second || got.MaxRows != 20 || got.MaxChangedRows != 100 || got.MaxCost != 500 {
 		t.Errorf("write with max rows 20 = %+v", got)
 	}
 }

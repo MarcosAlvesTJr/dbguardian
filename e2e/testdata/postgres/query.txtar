@@ -3,7 +3,7 @@ env DBGUARDIAN_E2E_PASSWORD=ro-secret
 exits 0 dbguardian connection add acme-read --host $PGHOST --port $PGPORT --database app --user dbg_ro --project acme --default
 exits 0 dbguardian connection add acme-schema --host $PGHOST --port $PGPORT --database app --user dbg_ro --level schema --project acme
 exits 0 dbguardian connection add acme-analyze --host $PGHOST --port $PGPORT --database app --user dbg_ro --level analyze
-exits 0 dbguardian connection add acme-small --host $PGHOST --port $PGPORT --database app --user dbg_ro --timeout 1s --max-rows 3
+exits 0 dbguardian connection add acme-small --host $PGHOST --port $PGPORT --database app --user dbg_ro --timeout 1s --max-rows 3 --max-cost 1e15
 cd acme
 
 # Results are CSV with a header; NULL is an empty field, an empty string is two quotes.
@@ -27,7 +27,7 @@ stderr 'output cut at 3 rows'
 exits 0 dbguardian query 'SELECT repeat(''x'', 10000) AS big FROM generate_series(1, 200)'
 stderr 'output cut at 1 MB after 104 rows'
 
-# The statement timeout cancels a slow query.
+# The statement timeout cancels a slow query that the cost limit lets through.
 exits 3 dbguardian query --db acme-small 'SELECT count(*) FROM orders a, orders b'
 stderr 'canceled after 1s: the statement timeout of level read'
 

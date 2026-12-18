@@ -18,6 +18,7 @@ type connectionFlags struct {
 	isDefault                         bool
 	timeout                           time.Duration
 	maxRows, maxChangedRows           int
+	maxCost                           float64
 }
 
 func (f *connectionFlags) register(cmd *cobra.Command, forAdd bool) {
@@ -34,6 +35,7 @@ func (f *connectionFlags) register(cmd *cobra.Command, forAdd bool) {
 	fs.DurationVar(&f.timeout, "timeout", 0, "statement timeout; 0 uses the level default")
 	fs.IntVar(&f.maxRows, "max-rows", 0, "rows returned; 0 uses the level default")
 	fs.IntVar(&f.maxChangedRows, "max-changed-rows", 0, "rows a write may change; 0 uses the level default")
+	fs.Float64Var(&f.maxCost, "max-cost", 0, "highest planner cost estimate a query may have; 0 uses the level default")
 	if forAdd {
 		fs.StringSliceVar(&f.projects, "project", nil, "project folder that uses this connection (repeatable)")
 		_ = cmd.MarkFlagRequired("database")
@@ -96,7 +98,10 @@ func (f *connectionFlags) apply(cmd *cobra.Command, s *connection.Settings, p *c
 	if given("max-changed-rows") {
 		s.Limits.MaxChangedRows = f.maxChangedRows
 	}
-	if s.Limits.Timeout < 0 || s.Limits.MaxRows < 0 || s.Limits.MaxChangedRows < 0 {
+	if given("max-cost") {
+		s.Limits.MaxCost = f.maxCost
+	}
+	if s.Limits.Timeout < 0 || s.Limits.MaxRows < 0 || s.Limits.MaxChangedRows < 0 || s.Limits.MaxCost < 0 {
 		return errors.New("limits cannot be negative")
 	}
 

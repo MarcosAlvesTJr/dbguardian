@@ -41,7 +41,9 @@ func PolicyOptions(level connection.Level) policy.Options {
 }
 
 // Run runs stmt in a read-only transaction that is always rolled back, and
-// writes the result to out as CSV with a header row.
+// writes the result to out as CSV with a header row. It returns a *CostError,
+// without running anything, when the planner estimates the query costs more
+// than the connection allows.
 func Run(ctx context.Context, s connection.Settings, stmt policy.Statement, out io.Writer) (Result, error) {
 	limits := s.EffectiveLimits()
 	ctx, cancel := context.WithTimeout(ctx, limits.Timeout+clientMargin)
@@ -61,6 +63,14 @@ func Run(ctx context.Context, s connection.Settings, stmt policy.Statement, out 
 
 	if err := configure(ctx, tx, s.Level, limits); err != nil {
 		return Result{}, describe(err, s.Level, limits)
+	}
+	if stmt.Query != "" {
+		if err := checkCost(ctx, tx, stmt.Query, limits.MaxCost); err != nil {
+			if _, ok := errors.AsType[*CostError](err); ok {
+				return Result{}, err
+			}
+			return Result{}, describe(err, s.Level, limits)
+		}
 	}
 
 	sql := stmt.SQL

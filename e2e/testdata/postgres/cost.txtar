@@ -1,0 +1,33 @@
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 0 dbguardian connection add cheap --host $PGHOST --port $PGPORT --database app --user dbg_ro --max-cost 1000
+exits 0 dbguardian connection add cheap-analyze --host $PGHOST --port $PGPORT --database app --user dbg_ro --level analyze --max-cost 1000
+exits 0 dbguardian connection add default-read --host $PGHOST --port $PGPORT --database app --user dbg_ro
+
+# A query estimated over the limit is rejected before it runs, with the steps that cost the most.
+exits 1 dbguardian query --db cheap 'SELECT * FROM orders WHERE total > 10'
+stderr 'estimated cost [0-9,]+ is over the limit of 1,000 \(connection cheap, level read\)'
+stderr 'Seq Scan on public.orders, cost [0-9,]+, [0-9,]+ rows'
+stderr 'Add a WHERE on an indexed column'
+! stdout .
+
+# A lookup by primary key and a LIMIT are cheap.
+exits 0 dbguardian query --db cheap 'SELECT id FROM orders WHERE id = 5'
+stdout '^5$'
+exits 0 dbguardian query --db cheap 'SELECT id FROM orders LIMIT 10'
+stdout '^id$'
+
+# EXPLAIN ANALYZE runs the query, so its query is checked; a plain EXPLAIN is not.
+exits 1 dbguardian query --db cheap-analyze 'EXPLAIN ANALYZE SELECT * FROM orders WHERE total > 10'
+stderr 'over the limit of 1,000 \(connection cheap-analyze, level analyze\)'
+exits 0 dbguardian query --db cheap-analyze 'EXPLAIN SELECT * FROM orders WHERE total > 10'
+stdout 'Seq Scan on orders'
+
+# The default limit of level read rejects a cross join of the table with itself.
+exits 1 dbguardian query --db default-read 'SELECT count(*) FROM orders a, orders b'
+stderr 'over the limit of 100,000 \(connection default-read, level read\)'
+stderr 'Nested Loop'
+
+# Raising the limit lets the query through.
+exits 0 dbguardian connection edit cheap --max-cost 100000
+exits 0 dbguardian query --db cheap 'SELECT count(*) FROM orders WHERE total > 10'
+stdout '^count$'
