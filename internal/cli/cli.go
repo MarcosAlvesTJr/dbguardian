@@ -10,10 +10,11 @@ import (
 
 	"dbguardian/internal/cli/connectioncmd"
 	"dbguardian/internal/cli/exitcode"
+	"dbguardian/internal/cli/querycmd"
 )
 
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	root := newRootCommand(connectioncmd.SystemDeps())
+	root := newRootCommand(connectioncmd.SystemDeps(), querycmd.SystemDeps())
 	root.SetArgs(protectLeadingComment(args))
 	root.SetIn(stdin)
 	root.SetOut(stdout)
@@ -30,7 +31,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return code
 }
 
-func newRootCommand(d connectioncmd.Deps) *cobra.Command {
+func newRootCommand(connections connectioncmd.Deps, queries querycmd.Deps) *cobra.Command {
 	root := &cobra.Command{
 		Use:               "dbguardian",
 		Short:             "Checks SQL queries before they reach a database",
@@ -41,6 +42,6 @@ func newRootCommand(d connectioncmd.Deps) *cobra.Command {
 			return errors.New("a command is required")
 		},
 	}
-	root.AddCommand(newCheckCommand(), newHookCommand(), connectioncmd.New(d))
+	root.AddCommand(newCheckCommand(), newHookCommand(), connectioncmd.New(connections), querycmd.New(queries))
 	return root
 }

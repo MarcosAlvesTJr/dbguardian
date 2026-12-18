@@ -1,0 +1,74 @@
+mkdir acme
+env DBGUARDIAN_E2E_PASSWORD=ro-secret
+exits 0 dbguardian connection add acme-read --host $PGHOST --port $PGPORT --database app --user dbg_ro --project acme --default
+exits 0 dbguardian connection add acme-schema --host $PGHOST --port $PGPORT --database app --user dbg_ro --level schema --project acme
+exits 0 dbguardian connection add acme-analyze --host $PGHOST --port $PGPORT --database app --user dbg_ro --level analyze
+exits 0 dbguardian connection add acme-small --host $PGHOST --port $PGPORT --database app --user dbg_ro --timeout 1s --max-rows 3
+cd acme
+
+# Results are CSV with a header; NULL is an empty field, an empty string is two quotes.
+exits 0 dbguardian query 'SELECT id, body FROM notes ORDER BY id'
+cmp stdout $WORK/notes.csv
+! stderr .
+
+# SQL can come from stdin.
+stdin $WORK/count.sql
+exec dbguardian query
+stdout '^count$'
+stdout '^200000$'
+
+# A result over the row limit is cut, and stderr says so.
+exits 0 dbguardian query --db acme-small 'SELECT id FROM orders ORDER BY id'
+stdout '^3$'
+! stdout '^4$'
+stderr 'output cut at 3 rows'
+
+# Output stops at 1 MB.
+exits 0 dbguardian query 'SELECT repeat(''x'', 10000) AS big FROM generate_series(1, 200)'
+stderr 'output cut at 1 MB after 104 rows'
+
+# The statement timeout cancels a slow query.
+exits 3 dbguardian query --db acme-small 'SELECT count(*) FROM orders a, orders b'
+stderr 'canceled after 1s: the statement timeout of level read'
+
+# A SQL error exits 3 with its SQLSTATE.
+exits 3 dbguardian query 'SELECT missing FROM orders'
+stderr 'SQL error 42703'
+
+# Statements the level does not allow never reach the database.
+exits 1 dbguardian query 'DELETE FROM orders'
+stderr 'DELETE is not allowed \(connection acme-read, level read\)'
+
+# The schema level reads only the catalog.
+exits 0 dbguardian query --db acme-schema 'SELECT column_name FROM information_schema.columns WHERE table_name = ''orders'' ORDER BY ordinal_position'
+stdout '^customer_id$'
+exits 1 dbguardian query --db acme-schema 'SELECT * FROM public.orders'
+stderr 'only pg_catalog and information_schema'
+exits 1 dbguardian query --db acme-schema 'SELECT * FROM pg_stats'
+stderr 'holds table data'
+exits 3 dbguardian query --db acme-schema 'SELECT * FROM orders'
+stderr 'SQL error 42P01'
+
+# EXPLAIN ANALYZE needs the analyze level.
+exits 1 dbguardian query 'EXPLAIN ANALYZE SELECT count(*) FROM orders'
+stderr 'EXPLAIN ANALYZE is not allowed'
+exits 0 dbguardian query --db acme-analyze 'EXPLAIN ANALYZE SELECT count(*) FROM orders'
+stdout 'actual time'
+
+# Outside a mapped project, --db is needed.
+cd $WORK
+exits 2 dbguardian query 'SELECT 1'
+stderr 'no connection is mapped'
+exits 2 dbguardian query --db nope 'SELECT 1'
+stderr 'unknown connection'
+exits 0 dbguardian query --db acme-read 'SELECT 1 AS one'
+stdout '^one$'
+
+-- notes.csv --
+id,body
+1,
+2,""
+3,"has, comma"
+4,"say ""hi"""
+-- count.sql --
+SELECT count(*) FROM orders;

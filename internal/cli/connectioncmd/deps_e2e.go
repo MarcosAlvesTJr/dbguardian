@@ -15,7 +15,7 @@ import (
 // this tag lets anyone skip them: never install it.
 func SystemDeps() Deps {
 	return Deps{
-		store:      connection.FileStore{Path: os.Getenv("DBGUARDIAN_E2E_STORE")},
+		store:      connection.SystemStore(),
 		configPath: connection.ConfigPath,
 		authenticate: func(string) error {
 			if os.Getenv("DBGUARDIAN_E2E_AUTH") == "deny" {

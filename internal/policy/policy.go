@@ -10,50 +10,100 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
+// Options loosen or tighten the rules of Check for a connection's level.
+type Options struct {
+	// AllowExplainAnalyze allows EXPLAIN ANALYZE of a query, which runs it.
+	AllowExplainAnalyze bool
+	// CatalogOnly limits tables and functions to pg_catalog and
+	// information_schema, and denies the catalog views that hold table data.
+	// Unqualified names are allowed: the query runs with search_path set to
+	// pg_catalog.
+	CatalogOnly bool
+}
+
+// Kind is the type of a checked statement.
+type Kind int
+
+const (
+	// KindQuery is SELECT, VALUES or TABLE, which can run in a cursor.
+	KindQuery Kind = iota
+	KindShow
+	KindExplain
+)
+
+// Statement is a statement that passed the checks.
+type Statement struct {
+	// SQL is the deparsed statement: it is exactly what was checked, without
+	// comments or anything after the statement.
+	SQL  string
+	Kind Kind
+}
+
 // Check returns nil when sql is a single read-only statement, or the reason it is rejected.
 func Check(sql string) error {
+	_, err := Prepare(sql, Options{})
+	return err
+}
+
+// Prepare checks sql with opts and returns the statement to run.
+func Prepare(sql string, opts Options) (Statement, error) {
 	// The C parser stops at a NUL byte, so anything after it would go unchecked.
 	if strings.ContainsRune(sql, 0) {
-		return errors.New("SQL contains a NUL byte")
+		return Statement{}, errors.New("SQL contains a NUL byte")
 	}
 
 	tree, err := pgquery.Parse(sql)
 	if err != nil {
-		return fmt.Errorf("invalid SQL: %w", err)
+		return Statement{}, fmt.Errorf("invalid SQL: %w", err)
 	}
 
 	switch len(tree.Stmts) {
 	case 0:
-		return errors.New("no SQL statement found")
+		return Statement{}, errors.New("no SQL statement found")
 	case 1:
 	default:
-		return fmt.Errorf("only one statement is allowed, found %d", len(tree.Stmts))
+		return Statement{}, fmt.Errorf("only one statement is allowed, found %d", len(tree.Stmts))
 	}
 
 	stmt := tree.Stmts[0].Stmt
-	if err := checkTree(stmt.ProtoReflect()); err != nil {
-		return err
+	c := checker{opts: opts}
+	if err := c.checkTree(stmt.ProtoReflect()); err != nil {
+		return Statement{}, err
 	}
-	return checkStatementType(stmt)
+	kind, err := statementKind(stmt)
+	if err != nil {
+		return Statement{}, err
+	}
+	deparsed, err := pgquery.Deparse(tree)
+	if err != nil {
+		return Statement{}, fmt.Errorf("cannot rebuild the statement: %w", err)
+	}
+	return Statement{SQL: deparsed, Kind: kind}, nil
 }
 
-func checkStatementType(stmt *pgquery.Node) error {
+func statementKind(stmt *pgquery.Node) (Kind, error) {
 	if explain := stmt.GetExplainStmt(); explain != nil {
-		stmt = explain.Query
-		if stmt.GetSelectStmt() != nil {
-			return nil
+		if explain.Query.GetSelectStmt() != nil {
+			return KindExplain, nil
 		}
 	}
 	// VALUES and TABLE are parsed as SelectStmt.
-	if stmt.GetSelectStmt() != nil || stmt.GetVariableShowStmt() != nil {
-		return nil
+	if stmt.GetSelectStmt() != nil {
+		return KindQuery, nil
 	}
-	return errors.New("only SELECT, VALUES, TABLE, SHOW and EXPLAIN of a query are allowed")
+	if stmt.GetVariableShowStmt() != nil {
+		return KindShow, nil
+	}
+	return 0, errors.New("only SELECT, VALUES, TABLE, SHOW and EXPLAIN of a query are allowed")
+}
+
+type checker struct {
+	opts Options
 }
 
 // checkTree applies checkNode to a message and everything nested in it.
-func checkTree(msg protoreflect.Message) error {
-	if err := checkNode(msg.Interface()); err != nil {
+func (c checker) checkTree(msg protoreflect.Message) error {
+	if err := c.checkNode(msg.Interface()); err != nil {
 		return err
 	}
 
@@ -63,11 +113,11 @@ func checkTree(msg protoreflect.Message) error {
 			return true
 		}
 		if !field.IsList() {
-			err = checkTree(value.Message())
+			err = c.checkTree(value.Message())
 			return err == nil
 		}
 		for i := range value.List().Len() {
-			if err = checkTree(value.List().Get(i).Message()); err != nil {
+			if err = c.checkTree(value.List().Get(i).Message()); err != nil {
 				return false
 			}
 		}
@@ -76,7 +126,7 @@ func checkTree(msg protoreflect.Message) error {
 	return err
 }
 
-func checkNode(node any) error {
+func (c checker) checkNode(node any) error {
 	switch n := node.(type) {
 	case *pgquery.InsertStmt:
 		return errors.New("INSERT is not allowed")
@@ -95,7 +145,7 @@ func checkNode(node any) error {
 		}
 	case *pgquery.ExplainStmt:
 		for _, option := range n.Options {
-			if option.GetDefElem().GetDefname() == "analyze" {
+			if option.GetDefElem().GetDefname() == "analyze" && !c.opts.AllowExplainAnalyze {
 				return errors.New("EXPLAIN ANALYZE is not allowed because it executes the query")
 			}
 		}
@@ -108,6 +158,49 @@ func checkNode(node any) error {
 		if isUnsafeFunction(name) {
 			return fmt.Errorf("function %s is not allowed", name)
 		}
+		if c.opts.CatalogOnly && len(n.Funcname) > 1 {
+			schema := n.Funcname[len(n.Funcname)-2].GetString_().GetSval()
+			if !catalogSchemas[schema] {
+				return fmt.Errorf("function %s.%s is not allowed: only catalog functions are", schema, name)
+			}
+		}
+	case *pgquery.RangeVar:
+		if c.opts.CatalogOnly {
+			return checkCatalogRelation(n)
+		}
 	}
 	return nil
+}
+
+var catalogSchemas = map[string]bool{"pg_catalog": true, "information_schema": true}
+
+// Catalog relations that hold table contents: column statistics keep sample
+// values, and pg_largeobject keeps large object data.
+var dataCatalogs = map[string]bool{
+	"pg_stats":              true,
+	"pg_stats_ext":          true,
+	"pg_stats_ext_exprs":    true,
+	"pg_statistic":          true,
+	"pg_statistic_ext_data": true,
+	"pg_largeobject":        true,
+}
+
+func checkCatalogRelation(r *pgquery.RangeVar) error {
+	if r.Catalogname != "" || (r.Schemaname != "" && !catalogSchemas[r.Schemaname]) {
+		return fmt.Errorf("table %s is not allowed: only pg_catalog and information_schema are", qualifiedName(r))
+	}
+	if dataCatalogs[r.Relname] {
+		return fmt.Errorf("%s is not allowed because it holds table data", r.Relname)
+	}
+	return nil
+}
+
+func qualifiedName(r *pgquery.RangeVar) string {
+	parts := []string{}
+	for _, part := range []string{r.Catalogname, r.Schemaname, r.Relname} {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, ".")
 }

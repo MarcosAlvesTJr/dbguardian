@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSettingsURLEscapesCredentials(t *testing.T) {
@@ -221,5 +222,16 @@ func TestCheckRole(t *testing.T) {
 				t.Errorf("warnings = %v, want %d", warnings, tc.warnings)
 			}
 		})
+	}
+}
+
+func TestEffectiveLimits(t *testing.T) {
+	s := Settings{Level: LevelAnalyze}
+	if got := s.EffectiveLimits(); got.Timeout != 60*time.Second || got.MaxRows != 5000 || got.MaxChangedRows != 0 {
+		t.Errorf("analyze defaults = %+v", got)
+	}
+	s = Settings{Level: LevelWrite, Limits: Limits{MaxRows: 20}}
+	if got := s.EffectiveLimits(); got.Timeout != 10*time.Second || got.MaxRows != 20 || got.MaxChangedRows != 100 {
+		t.Errorf("write with max rows 20 = %+v", got)
 	}
 }

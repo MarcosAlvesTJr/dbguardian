@@ -70,6 +70,30 @@ type Limits struct {
 	MaxChangedRows int           `json:"max_changed_rows,omitempty"`
 }
 
+var defaultLimits = map[Level]Limits{
+	LevelSchema:  {Timeout: 5 * time.Second, MaxRows: 500},
+	LevelRead:    {Timeout: 10 * time.Second, MaxRows: 500},
+	LevelAnalyze: {Timeout: 60 * time.Second, MaxRows: 5000},
+	LevelWrite:   {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100},
+	LevelDDL:     {Timeout: 10 * time.Second, MaxRows: 500, MaxChangedRows: 100},
+}
+
+// EffectiveLimits returns the connection's limits, with the level defaults
+// in place of zero values.
+func (s Settings) EffectiveLimits() Limits {
+	l := defaultLimits[s.Level]
+	if s.Limits.Timeout > 0 {
+		l.Timeout = s.Limits.Timeout
+	}
+	if s.Limits.MaxRows > 0 {
+		l.MaxRows = s.Limits.MaxRows
+	}
+	if s.Limits.MaxChangedRows > 0 {
+		l.MaxChangedRows = s.Limits.MaxChangedRows
+	}
+	return l
+}
+
 // Settings are what a query relies on. They are stored in the Keychain, where
 // only dbguardian can read or change them, so Claude cannot raise a level.
 type Settings struct {

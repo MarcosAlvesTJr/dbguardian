@@ -12,7 +12,7 @@ import (
 
 func SystemDeps() Deps {
 	return Deps{
-		store:        connection.KeychainStore{Service: "dbguardian"},
+		store:        connection.SystemStore(),
 		configPath:   connection.ConfigPath,
 		authenticate: auth.Authenticate,
 		inspectRole:  database.InspectRole,
