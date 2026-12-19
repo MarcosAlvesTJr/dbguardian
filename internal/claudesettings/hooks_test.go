@@ -126,3 +126,14 @@ func TestAddHookRejectsInvalidSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestAddHookWritesTypeBeforeCommand(t *testing.T) {
+	out, _, err := AddHook(nil, command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(out)
+	if strings.Index(text, `"type"`) > strings.Index(text, `"command"`) {
+		t.Errorf("the hook lists command before type:\n%s", text)
+	}
+}

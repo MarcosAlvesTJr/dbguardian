@@ -61,6 +61,16 @@ func AddHook(settings []byte, command string) (updated []byte, changed bool, err
 	return out.Bytes(), true, nil
 }
 
+type hookEntry struct {
+	Matcher string        `json:"matcher"`
+	Hooks   []hookHandler `json:"hooks"`
+}
+
+type hookHandler struct {
+	Type    string `json:"type"`
+	Command string `json:"command"`
+}
+
 // setHookCommand updates the dbguardian hook among the Bash entries, or adds
 // an entry for it.
 func setHookCommand(entries []json.RawMessage, command string) ([]json.RawMessage, bool, error) {
@@ -104,9 +114,9 @@ func setHookCommand(entries []json.RawMessage, command string) ([]json.RawMessag
 			return entries, true, nil
 		}
 	}
-	entry, err := json.Marshal(map[string]any{
-		"matcher": "Bash",
-		"hooks":   []map[string]string{{"type": "command", "command": command}},
+	entry, err := json.Marshal(hookEntry{
+		Matcher: "Bash",
+		Hooks:   []hookHandler{{Type: "command", Command: command}},
 	})
 	if err != nil {
 		return nil, false, err
