@@ -37,8 +37,14 @@ dbguardian runs on macOS and works with PostgreSQL.
 With Homebrew:
 
 ```sh
-brew install marcosalvestjr/tap/dbguardian
+brew tap marcosalvestjr/tap
+brew trust --formula marcosalvestjr/tap/dbguardian
+brew install dbguardian
 ```
+
+Homebrew does not load formulae from a third-party tap until you trust them,
+so `brew trust` is needed once. The formula builds dbguardian from source, so
+Homebrew installs Go as a build dependency.
 
 With Go 1.26 or later:
 
