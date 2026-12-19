@@ -1,0 +1,57 @@
+# The skill is written from the binary, without the repository.
+exec dbguardian skill install --dir $WORK/skills/dbguardian
+stdout 'installed the skill in .*SKILL.md'
+grep '^name: dbguardian$' $WORK/skills/dbguardian/SKILL.md
+exec dbguardian skill install --dir $WORK/skills/dbguardian
+stdout 'is already current'
+
+# By default the skill goes to Claude Code's configuration folder.
+env CLAUDE_CONFIG_DIR=$WORK/claude
+exec dbguardian skill install
+stdout 'installed the skill in .*claude/skills/dbguardian/SKILL.md'
+exists $WORK/claude/skills/dbguardian/SKILL.md
+
+# The hook is added next to the existing ones, and the old file is kept.
+exec dbguardian hook install --settings $WORK/settings.json
+stdout 'added the hook to .*settings.json'
+stdout 'the previous file is in .*settings.json.bak'
+grep '"rtk hook claude"' $WORK/settings.json
+grep '"model": "opus"' $WORK/settings.json
+grep '/dbguardian hook"' $WORK/settings.json
+cmp $WORK/settings.json.bak original.json
+
+# Installing again changes nothing.
+exec dbguardian hook install --settings $WORK/settings.json
+stdout 'the hook is already in'
+
+# A settings file that is not valid JSON is left as it is.
+exits 3 dbguardian hook install --settings $WORK/broken.json
+stderr 'broken.json: settings: '
+cmp $WORK/broken.json broken-original.json
+
+# A dry run prints the file and writes nothing.
+exec dbguardian hook install --settings $WORK/new.json --dry-run
+stdout 'would write'
+! exists $WORK/new.json
+
+# The installed hook asks before a --commit and lets a preview through.
+stdin commit.json
+exec dbguardian hook
+stdout '"permissionDecision":"ask"'
+stdout 'dbguardian query --commit applies a database write'
+stdin preview.json
+exec dbguardian hook
+! stdout .
+
+-- settings.json --
+{"model": "opus", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}]}}
+-- original.json --
+{"model": "opus", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}]}}
+-- broken.json --
+{"model": 
+-- broken-original.json --
+{"model": 
+-- commit.json --
+{"tool_name": "Bash", "tool_input": {"command": "dbguardian query --db rw --commit 'DELETE FROM t WHERE id = 1'"}}
+-- preview.json --
+{"tool_name": "Bash", "tool_input": {"command": "dbguardian query --db rw 'DELETE FROM t WHERE id = 1'"}}

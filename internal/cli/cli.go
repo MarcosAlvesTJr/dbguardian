@@ -10,7 +10,9 @@ import (
 
 	"dbguardian/internal/cli/connectioncmd"
 	"dbguardian/internal/cli/exitcode"
+	"dbguardian/internal/cli/hookcmd"
 	"dbguardian/internal/cli/querycmd"
+	"dbguardian/internal/cli/skillcmd"
 )
 
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -42,6 +44,6 @@ func newRootCommand(connections connectioncmd.Deps, queries querycmd.Deps) *cobr
 			return errors.New("a command is required")
 		},
 	}
-	root.AddCommand(newCheckCommand(), newHookCommand(), connectioncmd.New(connections), querycmd.New(queries))
+	root.AddCommand(newCheckCommand(), hookcmd.New(), connectioncmd.New(connections), querycmd.New(queries), skillcmd.New())
 	return root
 }

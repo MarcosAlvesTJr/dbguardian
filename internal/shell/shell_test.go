@@ -128,7 +128,7 @@ func TestFind(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			calls, err := Find(tc.cmd)
+			calls, err := Find(tc.cmd, "psql")
 			if tc.deny {
 				if err == nil {
 					t.Fatalf("Find(%q) allowed, want deny", tc.cmd)
@@ -149,7 +149,7 @@ func TestFind(t *testing.T) {
 }
 
 func TestFindInvocationDetails(t *testing.T) {
-	calls, err := Find(`docker exec -i db psql -U app <<'SQL'` + "\nSELECT 1;\nSQL\n")
+	calls, err := Find(`docker exec -i db psql -U app <<'SQL'`+"\nSELECT 1;\nSQL\n", "psql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestFindInvocationDetails(t *testing.T) {
 		t.Errorf("Args = %+v", call.Args)
 	}
 
-	calls, err = Find(`cat q.sql | psql -c "SELECT 1"`)
+	calls, err = Find(`cat q.sql | psql -c "SELECT 1"`, "psql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestFindInvocationDetails(t *testing.T) {
 		t.Errorf("Stdin.Kind = %v, want StdinPipe", calls[0].Stdin.Kind)
 	}
 
-	calls, err = Find(`psql -c "SELECT 1" < q.sql`)
+	calls, err = Find(`psql -c "SELECT 1" < q.sql`, "psql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestFindLiteralWords(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			calls, err := Find("psql " + tc.word)
+			calls, err := Find("psql "+tc.word, "psql")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +253,7 @@ func TestFindHeredocBodies(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			calls, err := Find(tc.script)
+			calls, err := Find(tc.script, "psql")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -268,5 +268,33 @@ func TestFindHeredocBodies(t *testing.T) {
 				t.Errorf("Value = %q, want %q", got.Value, tc.value)
 			}
 		})
+	}
+}
+
+func TestFindOtherProgram(t *testing.T) {
+	cases := []struct {
+		cmd   string
+		calls int
+		err   string
+	}{
+		{`dbguardian query --commit "DELETE FROM t WHERE id = 1"`, 1, ""},
+		{`rtk /Users/me/go/bin/dbguardian query "SELECT 1"`, 1, ""},
+		{`bash -c 'dbguardian query --commit "UPDATE t SET a = 1 WHERE id = 1"'`, 1, ""},
+		{"bash <<'EOF'\ndbguardian query --commit 'DELETE FROM t WHERE id = 1'\nEOF", 1, ""},
+		{`psql -c "SELECT 1"`, 0, ""},
+		{`nohup dbguardian query --commit "DELETE FROM t WHERE id = 1"`, 0, "dbguardian passed to nohup cannot be checked"},
+		{`$CMD query --commit "DELETE FROM t WHERE id = 1"; echo dbguardian`, 0, "cannot check the dbguardian call"},
+	}
+	for _, tc := range cases {
+		calls, err := Find(tc.cmd, "dbguardian")
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("Find(%q) = %v, want error %q", tc.cmd, err, tc.err)
+			}
+			continue
+		}
+		if err != nil || len(calls) != tc.calls {
+			t.Errorf("Find(%q) = %d calls, %v; want %d calls", tc.cmd, len(calls), err, tc.calls)
+		}
 	}
 }
