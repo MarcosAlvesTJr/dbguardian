@@ -390,8 +390,12 @@ Changes a connection. It asks for Touch ID. It takes the same flags as
 | `--remove-project DIR` | Removes a project folder. Repeatable.         |
 | `--default=false`      | Stops the connection being a project default. |
 
+When `--user` or `--host` changes, it asks for the password in the terminal,
+because the stored password belongs to the old role or server.
+
 When the host, port, database, role, SSL mode or level changes, it connects
-again and repeats the role check before saving.
+again and repeats the role check before saving. If the connection fails,
+nothing is saved.
 
 ```sh
 dbguardian connection edit app-staging --max-changed-rows 50

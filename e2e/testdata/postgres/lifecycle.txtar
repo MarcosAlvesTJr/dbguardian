@@ -28,6 +28,18 @@ stdout 'Acme app'
 exits 2 dbguardian connection edit acme-rw --env production --add-project acme/api --default
 stderr 'production connection cannot be a default'
 
+# A new role needs its own password; a wrong one saves nothing.
+env DBGUARDIAN_E2E_PASSWORD=wrong
+exits 3 dbguardian connection edit acme-rw --user dbg_owner
+exits 0 dbguardian connection test acme-rw
+stdout 'connected as dbg_rw'
+env DBGUARDIAN_E2E_PASSWORD=owner-secret
+exits 0 dbguardian connection edit acme-rw --user dbg_owner
+stdout 'connected as dbg_owner'
+env DBGUARDIAN_E2E_PASSWORD=
+exits 0 dbguardian connection test acme-rw
+stdout 'connected as dbg_owner'
+
 # A new password that does not work is not saved.
 env DBGUARDIAN_E2E_PASSWORD=wrong
 exits 3 dbguardian connection set-password acme-ro

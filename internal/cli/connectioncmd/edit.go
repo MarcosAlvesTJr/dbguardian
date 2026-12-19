@@ -45,6 +45,13 @@ func newConnectionEditCommand(d Deps) *cobra.Command {
 			if err := f.apply(cmd, &settings, &profile, cwd, false); err != nil {
 				return err
 			}
+			if needsPassword(before, settings) {
+				password, err := d.readPassword(passwordPrompt("Password", settings))
+				if err != nil {
+					return exitcode.FailedError{Err: err}
+				}
+				settings.Password = password
+			}
 			cfg.Connections[name] = profile
 			if err := cfg.Validate(); err != nil {
 				return err
@@ -63,6 +70,12 @@ func newConnectionEditCommand(d Deps) *cobra.Command {
 	}
 	f.register(cmd, false)
 	return cmd
+}
+
+// needsPassword reports whether the stored password cannot be reused: it
+// belongs to one role on one server.
+func needsPassword(before, after connection.Settings) bool {
+	return before.User != after.User || before.Host != after.Host
 }
 
 func needsRoleCheck(before, after connection.Settings) bool {

@@ -6,6 +6,8 @@ import (
 	"os"
 
 	"golang.org/x/term"
+
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 // readPasswordFromTerminal reads from the terminal device instead of stdin, so
@@ -26,4 +28,8 @@ func readPasswordFromTerminal(prompt string) (string, error) {
 		return "", errors.New("the password is empty")
 	}
 	return string(password), nil
+}
+
+func passwordPrompt(label string, s connection.Settings) string {
+	return fmt.Sprintf("%s for %s@%s:%d/%s: ", label, s.User, s.Host, s.Port, s.Database)
 }

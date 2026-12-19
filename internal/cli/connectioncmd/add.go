@@ -44,7 +44,7 @@ func newConnectionAddCommand(d Deps) *cobra.Command {
 			if err := d.authenticate("add the database connection " + name); err != nil {
 				return exitcode.RejectedError{Reason: err}
 			}
-			password, err := d.readPassword(fmt.Sprintf("Password for %s@%s:%d/%s: ", settings.User, settings.Host, settings.Port, settings.Database))
+			password, err := d.readPassword(passwordPrompt("Password", settings))
 			if err != nil {
 				return exitcode.FailedError{Err: err}
 			}

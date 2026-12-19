@@ -59,6 +59,7 @@ type harness struct {
 	inspected  []connection.Settings
 	password   string
 	passErr    error
+	prompts    []string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -90,8 +91,11 @@ func (h *harness) deps() Deps {
 			h.inspected = append(h.inspected, s)
 			return h.role, h.roleErr
 		},
-		readPassword: func(string) (string, error) { return h.password, h.passErr },
-		getwd:        func() (string, error) { return h.cwd, nil },
+		readPassword: func(prompt string) (string, error) {
+			h.prompts = append(h.prompts, prompt)
+			return h.password, h.passErr
+		},
+		getwd: func() (string, error) { return h.cwd, nil },
 	}
 }
 
@@ -288,6 +292,63 @@ func TestConnectionEdit(t *testing.T) {
 	code, _, _ = h.run("connection", "edit", "acme", "--remove-project", ".")
 	if code != 2 {
 		t.Errorf("removing the only project of a default: exit %d, want 2", code)
+	}
+}
+
+func TestConnectionEditAsksForThePassword(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		asks bool
+	}{
+		{"user", []string{"--user", "other"}, true},
+		{"host", []string{"--host", "db.internal"}, true},
+		{"port", []string{"--port", "5433"}, false},
+		{"database", []string{"--database", "other"}, false},
+		{"level", []string{"--level", "schema"}, false},
+		{"description", []string{"--description", "x"}, false},
+		{"same user", []string{"--user", "u"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.mustAdd("acme", "--database", "acme", "--user", "u")
+			h.prompts = nil
+			h.password = "new-secret"
+
+			code, _, stderr := h.run(append([]string{"connection", "edit", "acme"}, tc.args...)...)
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr)
+			}
+			asked := len(h.prompts) == 1
+			if asked != tc.asks {
+				t.Fatalf("asked for the password: %v, want %v (prompts %q)", asked, tc.asks, h.prompts)
+			}
+			want := "secret"
+			if tc.asks {
+				want = "new-secret"
+			}
+			if got := h.store.items["acme"].Password; got != want {
+				t.Errorf("stored password = %q, want %q", got, want)
+			}
+			if tc.asks && h.inspected[len(h.inspected)-1].Password != "new-secret" {
+				t.Error("the role check did not use the new password")
+			}
+		})
+	}
+}
+
+func TestConnectionEditWithoutATerminalSavesNothing(t *testing.T) {
+	h := newHarness(t)
+	h.mustAdd("acme", "--database", "acme", "--user", "u")
+	h.passErr = errors.New("no terminal to ask for the password")
+
+	code, _, stderr := h.run("connection", "edit", "acme", "--user", "other")
+	if code != 3 || !strings.Contains(stderr, "no terminal") {
+		t.Errorf("exit %d, %q; want 3 and the terminal error", code, stderr)
+	}
+	if s := h.store.items["acme"]; s.User != "u" || s.Password != "secret" {
+		t.Errorf("settings = %+v, want them unchanged", s)
 	}
 }
 

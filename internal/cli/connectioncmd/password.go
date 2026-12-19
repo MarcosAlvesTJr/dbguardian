@@ -29,7 +29,7 @@ func newConnectionSetPasswordCommand(d Deps) *cobra.Command {
 			if err != nil {
 				return exitcode.FailedError{Err: err}
 			}
-			password, err := d.readPassword(fmt.Sprintf("New password for %s@%s:%d/%s: ", settings.User, settings.Host, settings.Port, settings.Database))
+			password, err := d.readPassword(passwordPrompt("New password", settings))
 			if err != nil {
 				return exitcode.FailedError{Err: err}
 			}
