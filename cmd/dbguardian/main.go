@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"dbguardian/internal/cli"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli"
 )
 
 func main() {

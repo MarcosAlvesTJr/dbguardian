@@ -1,4 +1,4 @@
-module dbguardian
+module github.com/MarcosAlvesTJr/dbguardian
 
 go 1.26.3
 

@@ -3,7 +3,7 @@ package hook
 import (
 	"strings"
 
-	"dbguardian/internal/shell"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/shell"
 )
 
 // commitRule asks the user before dbguardian query --commit applies a write.

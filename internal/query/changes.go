@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"dbguardian/internal/policy"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/policy"
 )
 
 // TableChange counts the rows a write changed in one table.

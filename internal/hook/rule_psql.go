@@ -1,8 +1,8 @@
 package hook
 
 import (
-	"dbguardian/internal/psql"
-	"dbguardian/internal/shell"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/psql"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/shell"
 )
 
 // psqlRule denies psql calls whose SQL or options are unsafe, whatever level

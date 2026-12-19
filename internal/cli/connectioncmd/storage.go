@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 // save writes the Keychain first: a config entry without settings would be a

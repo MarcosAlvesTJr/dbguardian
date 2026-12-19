@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"dbguardian/internal/shell"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/shell"
 )
 
 // maxScriptSize bounds the files read, so a large file cannot stall the check.

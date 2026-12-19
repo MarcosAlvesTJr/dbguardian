@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 type fakeStore struct {

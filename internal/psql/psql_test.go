@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"dbguardian/internal/shell"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/shell"
 )
 
 func lit(value string) shell.Word {

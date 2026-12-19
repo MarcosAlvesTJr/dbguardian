@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	binary = filepath.Join(dir, "dbguardian")
-	build := exec.Command("go", "build", "-tags", "e2e", "-o", binary, "dbguardian/cmd/dbguardian")
+	build := exec.Command("go", "build", "-tags", "e2e", "-o", binary, "github.com/MarcosAlvesTJr/dbguardian/cmd/dbguardian")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "cannot build dbguardian:", err)

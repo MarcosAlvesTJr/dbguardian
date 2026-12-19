@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"dbguardian/internal/policy"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/policy"
 )
 
 var (

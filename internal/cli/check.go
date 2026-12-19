@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/policy"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/policy"
 )
 
 func newCheckCommand() *cobra.Command {

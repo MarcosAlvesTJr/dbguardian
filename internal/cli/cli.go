@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/cli/connectioncmd"
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/cli/hookcmd"
-	"dbguardian/internal/cli/querycmd"
-	"dbguardian/internal/cli/skillcmd"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/connectioncmd"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/hookcmd"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/querycmd"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/skillcmd"
 )
 
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {

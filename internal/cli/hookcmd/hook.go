@@ -5,7 +5,7 @@ package hookcmd
 import (
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/hook"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/hook"
 )
 
 // New returns the hook command. Claude Code runs it before each tool call.

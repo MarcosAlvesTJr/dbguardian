@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
 )
 
 func newConnectionSetPasswordCommand(d Deps) *cobra.Command {

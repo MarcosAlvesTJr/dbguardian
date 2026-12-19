@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/claudesettings"
-	"dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/claudesettings"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
 )
 
 func newInstallCommand() *cobra.Command {
@@ -71,10 +71,29 @@ func hookCommand() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
+	return shellQuote(stablePath(exe, fileExists)) + " hook", nil
+}
+
+var cellarBinary = regexp.MustCompile(`^(.*)/Cellar/dbguardian/[^/]+/bin/dbguardian$`)
+
+// stablePath returns a path that survives upgrades. Homebrew keeps each version
+// in its own Cellar folder and deletes the old one on upgrade, while the link
+// in <prefix>/bin always points to the current version.
+func stablePath(exe string, exists func(string) bool) string {
+	m := cellarBinary.FindStringSubmatch(exe)
+	if m == nil {
+		return exe
 	}
-	return shellQuote(exe) + " hook", nil
+	link := filepath.Join(m[1], "bin", "dbguardian")
+	if !exists(link) {
+		return exe
+	}
+	return link
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./@%+=:,-]+$`)

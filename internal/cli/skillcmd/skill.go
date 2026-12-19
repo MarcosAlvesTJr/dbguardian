@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/claudesettings"
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/skill"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/claudesettings"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/skill"
 )
 
 // New returns the skill command.

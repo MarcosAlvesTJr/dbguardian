@@ -5,9 +5,9 @@ package connectioncmd
 import (
 	"os"
 
-	"dbguardian/internal/auth"
-	"dbguardian/internal/connection"
-	"dbguardian/internal/database"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/auth"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/database"
 )
 
 func SystemDeps() Deps {

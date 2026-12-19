@@ -5,8 +5,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"dbguardian/internal/connection"
-	"dbguardian/internal/policy"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/policy"
 )
 
 func TestWriteSummary(t *testing.T) {

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/connection"
-	"dbguardian/internal/policy"
-	"dbguardian/internal/query"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/policy"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/query"
 )
 
 type fakeStore map[string]connection.Settings

@@ -3,7 +3,7 @@ package connectioncmd
 import (
 	"context"
 
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 // Deps are the parts of the commands that touch the system, replaced in tests.

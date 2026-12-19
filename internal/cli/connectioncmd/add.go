@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/cli/exitcode"
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/cli/exitcode"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 func newConnectionAddCommand(d Deps) *cobra.Command {

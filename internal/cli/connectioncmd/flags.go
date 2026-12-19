@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 type connectionFlags struct {

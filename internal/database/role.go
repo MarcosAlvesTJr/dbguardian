@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
 )
 
 // CanWrite counts INSERT, UPDATE, DELETE or TRUNCATE on any table outside the

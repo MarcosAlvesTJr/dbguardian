@@ -6,8 +6,8 @@ import (
 	"errors"
 	"os"
 
-	"dbguardian/internal/connection"
-	"dbguardian/internal/database"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/connection"
+	"github.com/MarcosAlvesTJr/dbguardian/internal/database"
 )
 
 // SystemDeps of the e2e build replace Touch ID, the Keychain and the terminal
