@@ -19,6 +19,11 @@ type Options struct {
 	// Unqualified names are allowed: the query runs with search_path set to
 	// pg_catalog.
 	CatalogOnly bool
+	// AllowDML allows INSERT, and UPDATE and DELETE with a WHERE, as the
+	// statement itself.
+	AllowDML bool
+	// AllowDDL allows schema changes that run inside a transaction.
+	AllowDDL bool
 }
 
 // Kind is the type of a checked statement.
@@ -29,6 +34,10 @@ const (
 	KindQuery Kind = iota
 	KindShow
 	KindExplain
+	// KindWrite is INSERT, UPDATE or DELETE.
+	KindWrite
+	// KindDDL is a schema change.
+	KindDDL
 )
 
 // Statement is a statement that passed the checks.
@@ -41,6 +50,15 @@ type Statement struct {
 	// statement itself, or the query of EXPLAIN ANALYZE. It is empty when
 	// nothing runs, as with SHOW or a plain EXPLAIN.
 	Query string
+	// Removed are the tables a TRUNCATE or DROP TABLE removes the rows of.
+	Removed []Table
+}
+
+// Table names a table as the statement wrote it; Schema is empty when the
+// search path decides.
+type Table struct {
+	Schema string
+	Name   string
 }
 
 // Check returns nil when sql is a single read-only statement, or the reason it is rejected.
@@ -70,11 +88,11 @@ func Prepare(sql string, opts Options) (Statement, error) {
 	}
 
 	stmt := tree.Stmts[0].Stmt
-	c := checker{opts: opts}
+	c := checker{opts: opts, top: stmt}
 	if err := c.checkTree(stmt.ProtoReflect()); err != nil {
 		return Statement{}, err
 	}
-	kind, err := statementKind(stmt)
+	kind, err := c.statementKind(stmt)
 	if err != nil {
 		return Statement{}, err
 	}
@@ -86,12 +104,12 @@ func Prepare(sql string, opts Options) (Statement, error) {
 	if err != nil {
 		return Statement{}, err
 	}
-	return Statement{SQL: deparsed, Kind: kind, Query: query}, nil
+	return Statement{SQL: deparsed, Kind: kind, Query: query, Removed: removedTables(stmt)}, nil
 }
 
 func costQuery(tree *pgquery.ParseResult, kind Kind, deparsed string) (string, error) {
 	switch kind {
-	case KindQuery:
+	case KindQuery, KindWrite:
 		return deparsed, nil
 	case KindExplain:
 		explain := tree.Stmts[0].Stmt.GetExplainStmt()
@@ -117,7 +135,7 @@ func hasAnalyze(explain *pgquery.ExplainStmt) bool {
 	return false
 }
 
-func statementKind(stmt *pgquery.Node) (Kind, error) {
+func (c checker) statementKind(stmt *pgquery.Node) (Kind, error) {
 	if explain := stmt.GetExplainStmt(); explain != nil {
 		if explain.Query.GetSelectStmt() != nil {
 			return KindExplain, nil
@@ -130,11 +148,28 @@ func statementKind(stmt *pgquery.Node) (Kind, error) {
 	if stmt.GetVariableShowStmt() != nil {
 		return KindShow, nil
 	}
+	if c.opts.AllowDML && (stmt.GetInsertStmt() != nil || stmt.GetUpdateStmt() != nil || stmt.GetDeleteStmt() != nil) {
+		return KindWrite, nil
+	}
+	if c.opts.AllowDDL {
+		ok, err := checkDDL(stmt)
+		if err != nil {
+			return 0, err
+		}
+		if ok {
+			return KindDDL, nil
+		}
+		return 0, errors.New("this statement is not allowed: use SELECT, SHOW, EXPLAIN, INSERT, UPDATE, DELETE, or CREATE, ALTER, DROP, TRUNCATE or COMMENT of tables, indexes, views, sequences, schemas and types")
+	}
+	if c.opts.AllowDML {
+		return 0, errors.New("only SELECT, VALUES, TABLE, SHOW, EXPLAIN of a query, INSERT, UPDATE and DELETE are allowed")
+	}
 	return 0, errors.New("only SELECT, VALUES, TABLE, SHOW and EXPLAIN of a query are allowed")
 }
 
 type checker struct {
 	opts Options
+	top  *pgquery.Node
 }
 
 // checkTree applies checkNode to a message and everything nested in it.
@@ -165,11 +200,11 @@ func (c checker) checkTree(msg protoreflect.Message) error {
 func (c checker) checkNode(node any) error {
 	switch n := node.(type) {
 	case *pgquery.InsertStmt:
-		return errors.New("INSERT is not allowed")
+		return c.checkDML("INSERT", n == c.top.GetInsertStmt(), false, nil)
 	case *pgquery.UpdateStmt:
-		return errors.New("UPDATE is not allowed")
+		return c.checkDML("UPDATE", n == c.top.GetUpdateStmt(), true, n.WhereClause)
 	case *pgquery.DeleteStmt:
-		return errors.New("DELETE is not allowed")
+		return c.checkDML("DELETE", n == c.top.GetDeleteStmt(), true, n.WhereClause)
 	case *pgquery.MergeStmt:
 		return errors.New("MERGE is not allowed")
 	case *pgquery.SelectStmt:
@@ -202,6 +237,21 @@ func (c checker) checkNode(node any) error {
 		if c.opts.CatalogOnly {
 			return checkCatalogRelation(n)
 		}
+	}
+	return nil
+}
+
+// checkDML allows a write only as the statement itself: a write inside a
+// query, such as in a WITH, would run where the summary cannot describe it.
+func (c checker) checkDML(verb string, top, needsWhere bool, where *pgquery.Node) error {
+	if !c.opts.AllowDML {
+		return fmt.Errorf("%s is not allowed", verb)
+	}
+	if !top {
+		return fmt.Errorf("%s is only allowed as the statement itself, not inside another statement", verb)
+	}
+	if needsWhere && where == nil {
+		return fmt.Errorf("%s needs a WHERE", verb)
 	}
 	return nil
 }

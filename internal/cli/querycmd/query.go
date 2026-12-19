@@ -22,7 +22,7 @@ type Deps struct {
 	store      connection.Store
 	configPath func() (string, error)
 	getwd      func() (string, error)
-	run        func(ctx context.Context, s connection.Settings, stmt policy.Statement, out io.Writer) (query.Result, error)
+	run        func(ctx context.Context, s connection.Settings, stmt policy.Statement, commit bool, out io.Writer) (query.Result, error)
 }
 
 func SystemDeps() Deps {
@@ -37,10 +37,15 @@ func SystemDeps() Deps {
 // New returns the query command.
 func New(d Deps) *cobra.Command {
 	var db string
+	var commit bool
 	cmd := &cobra.Command{
 		Use:   "query [sql]",
-		Short: "Run a query through a stored connection and print CSV; reads stdin when no SQL is given",
-		Args:  cobra.MaximumNArgs(1),
+		Short: "Run a statement through a stored connection and print CSV; reads stdin when no SQL is given",
+		Long: `Run one statement through a stored connection and print its rows as CSV.
+
+A write is rolled back unless --commit is given and it changes no more rows
+than the connection allows. The summary on stderr says what changed, or would.`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sql, err := readSQL(args, cmd.InOrStdin())
 			if err != nil {
@@ -52,12 +57,14 @@ func New(d Deps) *cobra.Command {
 			}
 			stmt, err := policy.Prepare(sql, query.PolicyOptions(settings.Level))
 			if err != nil {
-				return exitcode.RejectedError{Reason: fmt.Errorf("%w (connection %s, level %s)", err, name, settings.Level)}
+				return rejected(err, name, settings.Level)
 			}
-			result, err := d.run(cmd.Context(), settings, stmt, cmd.OutOrStdout())
-			if costErr, ok := errors.AsType[*query.CostError](err); ok {
-				summary, details, _ := strings.Cut(costErr.Error(), "\n")
-				return exitcode.RejectedError{Reason: fmt.Errorf("%s (connection %s, level %s)\n%s", summary, name, settings.Level, details)}
+			result, err := d.run(cmd.Context(), settings, stmt, commit, cmd.OutOrStdout())
+			if _, ok := errors.AsType[*query.CostError](err); ok {
+				return rejected(err, name, settings.Level)
+			}
+			if _, ok := errors.AsType[*query.ChangeLimitError](err); ok {
+				return rejected(err, name, settings.Level)
 			}
 			if err != nil {
 				return exitcode.FailedError{Err: err}
@@ -65,11 +72,25 @@ func New(d Deps) *cobra.Command {
 			if result.Cut != "" {
 				fmt.Fprintln(cmd.ErrOrStderr(), "dbguardian:", result.Cut)
 			}
+			if result.Write != nil {
+				fmt.Fprintln(cmd.ErrOrStderr(), "dbguardian:", result.Write.Summary())
+			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&db, "db", "", "connection name; defaults to the default connection of the current project")
+	cmd.Flags().BoolVar(&commit, "commit", false, "apply a write instead of rolling it back, if it is within the changed-row limit")
 	return cmd
+}
+
+// rejected names the connection and level after the first line of the reason.
+func rejected(err error, name string, level connection.Level) error {
+	first, rest, _ := strings.Cut(err.Error(), "\n")
+	msg := fmt.Sprintf("%s (connection %s, level %s)", first, name, level)
+	if rest != "" {
+		msg += "\n" + rest
+	}
+	return exitcode.RejectedError{Reason: errors.New(msg)}
 }
 
 func resolve(d Deps, db string) (string, connection.Settings, error) {

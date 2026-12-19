@@ -37,6 +37,7 @@ type harness struct {
 	result  query.Result
 	runErr  error
 	runWith connection.Settings
+	commit  bool
 }
 
 func newHarness(t *testing.T) *harness {
@@ -55,11 +56,13 @@ func newHarness(t *testing.T) *harness {
 		store: fakeStore{
 			"acme":    {Database: "acme", Level: connection.LevelRead},
 			"catalog": {Database: "acme", Level: connection.LevelSchema},
+			"writer":  {Database: "acme", Level: connection.LevelWrite},
 		},
 	}
 	cfg := connection.Config{Connections: map[string]connection.Profile{
 		"acme":    {Environment: connection.EnvLocal, Projects: []string{project}, Default: true},
 		"catalog": {Environment: connection.EnvLocal, Projects: []string{project}},
+		"writer":  {Environment: connection.EnvLocal},
 		"gone":    {Environment: connection.EnvLocal},
 	}}
 	if err := connection.SaveConfig(h.config, cfg); err != nil {
@@ -74,8 +77,9 @@ func (h *harness) run(stdin string, args ...string) (int, string, string) {
 		store:      h.store,
 		configPath: func() (string, error) { return h.config, nil },
 		getwd:      func() (string, error) { return h.cwd, nil },
-		run: func(_ context.Context, s connection.Settings, stmt policy.Statement, out io.Writer) (query.Result, error) {
+		run: func(_ context.Context, s connection.Settings, stmt policy.Statement, commit bool, out io.Writer) (query.Result, error) {
 			h.ran = append(h.ran, stmt)
+			h.commit = commit
 			h.runWith = s
 			fmt.Fprint(out, "id\n1\n")
 			return h.result, h.runErr
@@ -157,5 +161,28 @@ func TestQueryErrors(t *testing.T) {
 				t.Errorf("query ran = %v, want %v", ran, tc.ran)
 			}
 		})
+	}
+}
+
+func TestQueryWrites(t *testing.T) {
+	h := newHarness(t)
+	h.result = query.Result{Write: &query.WriteResult{Command: "UPDATE", Limit: 100,
+		Changes: []query.TableChange{{Table: "public.accounts", Updated: 2}}}}
+	code, _, stderr := h.run("", "--db", "writer", "UPDATE accounts SET balance = 0 WHERE id <= 2")
+	if code != 0 || h.commit || !strings.Contains(stderr, "dbguardian: rolled back; UPDATE would change 2 rows") {
+		t.Errorf("preview: exit %d, commit %v, stderr %q", code, h.commit, stderr)
+	}
+
+	code, _, _ = h.run("", "--db", "writer", "--commit", "UPDATE accounts SET balance = 0 WHERE id <= 2")
+	if code != 0 || !h.commit {
+		t.Errorf("--commit: exit %d, commit passed %v", code, h.commit)
+	}
+
+	h.runErr = &query.ChangeLimitError{Write: query.WriteResult{Command: "DELETE", Limit: 20,
+		Changes: []query.TableChange{{Table: "public.entries", Deleted: 30}}}}
+	code, _, stderr = h.run("", "--db", "writer", "--commit", "DELETE FROM entries WHERE id < 31")
+	want := "DELETE would change 30 rows, over the limit of 20; nothing was changed (connection writer, level write)\npublic.entries 30 deleted"
+	if code != 1 || !strings.Contains(stderr, want) {
+		t.Errorf("over the limit: exit %d, stderr %q", code, stderr)
 	}
 }

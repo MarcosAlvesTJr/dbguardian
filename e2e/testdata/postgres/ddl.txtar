@@ -1,0 +1,43 @@
+env DBGUARDIAN_E2E_PASSWORD=owner-secret
+exits 0 dbguardian connection add owner --host $PGHOST --port $PGPORT --database app --user dbg_owner --level ddl
+
+# A CREATE TABLE preview leaves nothing behind.
+exits 0 dbguardian query --db owner 'CREATE TABLE made_here (id int PRIMARY KEY)'
+stderr 'rolled back; CREATE TABLE would change no rows. Pass --commit to apply it.'
+exits 0 dbguardian query --db owner 'SELECT count(*) FROM pg_tables WHERE tablename = ''made_here'''
+stdout '^0$'
+
+# With --commit it is created.
+exits 0 dbguardian query --db owner --commit 'CREATE TABLE made_here (id int PRIMARY KEY)'
+stderr 'committed; CREATE TABLE changed no rows.'
+exits 0 dbguardian query --db owner 'SELECT count(*) FROM pg_tables WHERE tablename = ''made_here'''
+stdout '^1$'
+
+# TRUNCATE counts the rows it removes; within the limit it is applied.
+exits 0 dbguardian query --db owner --commit 'TRUNCATE small_scratch'
+stderr 'committed; TRUNCATE TABLE changed about 10 rows: public.small_scratch about 10 removed.'
+exits 0 dbguardian query --db owner 'SELECT count(*) FROM small_scratch'
+stdout '^0$'
+
+# Over the limit, TRUNCATE and DROP TABLE are rejected and nothing changes.
+exits 1 dbguardian query --db owner --commit 'TRUNCATE big_scratch'
+stderr 'TRUNCATE TABLE would change about 1,000 rows, over the limit of 100; nothing was changed \(connection owner, level ddl\)'
+exits 1 dbguardian query --db owner --commit 'DROP TABLE big_scratch'
+stderr 'DROP TABLE would change about 1,000 rows, over the limit of 100'
+exits 0 dbguardian query --db owner 'SELECT count(*) FROM big_scratch'
+stdout '^1000$'
+
+# A table that was never analyzed is counted exactly.
+exits 1 dbguardian query --db owner --commit 'TRUNCATE unanalyzed_scratch'
+stderr 'TRUNCATE TABLE would change 200 rows'
+stderr 'public.unanalyzed_scratch 200 removed'
+
+# Statements that cannot be rolled back, or that change roles, are rejected.
+exits 1 dbguardian query --db owner 'CREATE INDEX CONCURRENTLY ON big_scratch (id)'
+stderr 'cannot run inside a transaction'
+exits 1 dbguardian query --db owner 'GRANT SELECT ON big_scratch TO dbg_ro'
+stderr 'this statement is not allowed'
+exits 1 dbguardian query --db owner 'SET statement_timeout = 0'
+stderr 'this statement is not allowed'
+exits 1 dbguardian query --db owner 'DROP SCHEMA public CASCADE'
+stderr 'DROP SCHEMA CASCADE is not allowed'
