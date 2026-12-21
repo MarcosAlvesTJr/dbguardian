@@ -636,9 +636,16 @@ heredoc scripts, `eval` and `rtk`, and decides:
     `\x`, `\timing`, `\g`, `\gx` and some `\pset` options;
   - `psql` passed to a command the hook cannot follow, such as `nohup`,
     `xargs`, `ssh` or `kubectl exec`.
+- **Deny** a command when its Bash command name, a command name in a supported
+  wrapper, or a shell script comes from an expansion, even if the Bash text
+  does not contain `psql`. For example,
+  `P=ps; ${P}ql -c "DROP TABLE t"` is denied because the hook cannot determine
+  what will run. Variables in ordinary commands' data arguments are unaffected;
+  SQL passed to `psql` still needs to be literal.
 - **Ask** you before `dbguardian query --commit` runs. It also asks when it
-  cannot tell, for example when an argument comes from a variable.
-- **Allow** everything else, without a decision, so Claude Code's own
+  cannot tell whether a literal `dbguardian` call commits, for example when an
+  argument comes from a variable.
+- **Allow** other inspected commands, without a decision, so Claude Code's own
   permission rules apply.
 
 When it denies, Claude sees the reason:
@@ -702,6 +709,9 @@ level stored in the Keychain.
 
 ## Security
 
+- **Hook scope:** the hook inspects Bash text and supported wrappers. Other
+  database clients and shell scripts run from files fall outside this check.
+  Database role privileges still determine what those commands can do.
 - **Use a role with only the privileges the level needs**: `SELECT` for
   `read`, plus `INSERT`, `UPDATE` and `DELETE` on specific tables for `write`.
   dbguardian checks each statement, but the role is the last line of defense.
