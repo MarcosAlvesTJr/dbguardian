@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/MarcosAlvesTJr/dbguardian/internal/shell"
@@ -11,6 +12,9 @@ import (
 func commitRule(command, _ string) Decision {
 	calls, err := shell.Find(command, "dbguardian")
 	if err != nil {
+		if errors.Is(err, shell.ErrUnresolvedExecution) {
+			return ask("cannot rule out dbguardian query --commit: " + err.Error())
+		}
 		return ask(err.Error() + ", so it may apply a database write")
 	}
 	for _, call := range calls {
