@@ -20,8 +20,7 @@ var ddlObjects = map[pgquery.ObjectType]bool{
 	pgquery.ObjectType_OBJECT_ATTRIBUTE:     true,
 }
 
-// checkDDL reports whether stmt is a schema change the ddl level allows. The
-// statement must run inside the transaction, so that a preview can roll it back.
+// A preview must be able to roll back every allowed schema change.
 func checkDDL(stmt *pgquery.Node) (bool, error) {
 	switch {
 	case stmt.GetCreateStmt() != nil, stmt.GetViewStmt() != nil, stmt.GetAlterTableStmt() != nil,

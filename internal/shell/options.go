@@ -60,9 +60,7 @@ var (
 	execOptions    = optionSet{shortValue: "a", shortFlag: "cl"}
 )
 
-// skipOptions returns the index of the first word after the options in words.
-// It returns false when an option is not in opts or a word is not literal, so
-// the command cannot be followed.
+// Unknown or dynamic options stop command inspection.
 func skipOptions(words []Word, opts optionSet) (int, bool) {
 	i := 0
 	for i < len(words) {
@@ -103,8 +101,6 @@ func skipOptions(words []Word, opts optionSet) (int, bool) {
 	return min(i, len(words)), true
 }
 
-// shortCluster returns how many words a cluster of short options uses: the
-// option that takes a value uses the rest of the cluster, or the next word.
 func shortCluster(letters string, opts optionSet) (int, bool) {
 	for j := range len(letters) {
 		letter := letters[j : j+1]

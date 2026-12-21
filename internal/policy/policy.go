@@ -172,7 +172,6 @@ type checker struct {
 	top  *pgquery.Node
 }
 
-// checkTree applies checkNode to a message and everything nested in it.
 func (c checker) checkTree(msg protoreflect.Message) error {
 	if err := c.checkNode(msg.Interface()); err != nil {
 		return err
@@ -222,7 +221,6 @@ func (c checker) checkNode(node any) error {
 		if len(n.Funcname) == 0 {
 			return nil
 		}
-		// The last part is the function name; earlier parts are the schema.
 		name := n.Funcname[len(n.Funcname)-1].GetString_().GetSval()
 		if isUnsafeFunction(name) {
 			return fmt.Errorf("function %s is not allowed", name)

@@ -71,8 +71,6 @@ type hookHandler struct {
 	Command string `json:"command"`
 }
 
-// setHookCommand updates the dbguardian hook among the Bash entries, or adds
-// an entry for it.
 func setHookCommand(entries []json.RawMessage, command string) ([]json.RawMessage, bool, error) {
 	for i, raw := range entries {
 		entry, err := parseObject(raw)

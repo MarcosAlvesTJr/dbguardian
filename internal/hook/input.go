@@ -5,7 +5,6 @@ import (
 	"errors"
 )
 
-// input is the part of Claude Code's PreToolUse input the rules read.
 type input struct {
 	Cwd       string `json:"cwd"`
 	ToolName  string `json:"tool_name"`

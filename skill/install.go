@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 )
 
-// Status is what Install did.
 type Status int
 
 const (

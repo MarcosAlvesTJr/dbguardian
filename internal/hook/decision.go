@@ -26,7 +26,6 @@ type Decision struct {
 func ask(reason string) Decision  { return Decision{Verdict: Ask, Reason: "dbguardian: " + reason} }
 func deny(reason string) Decision { return Decision{Verdict: Deny, Reason: "dbguardian: " + reason} }
 
-// stricter returns the decision that wins when two rules disagree.
 func stricter(a, b Decision) Decision {
 	if b.Verdict > a.Verdict {
 		return b

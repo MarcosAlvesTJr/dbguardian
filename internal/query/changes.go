@@ -127,7 +127,6 @@ func (e *ChangeLimitError) Error() string {
 	return msg
 }
 
-// readChanges reads the rows changed in the transaction so far, per table.
 // pg_stat_xact_user_tables counts every insert, update and delete, including
 // those of triggers and ON DELETE CASCADE, which the command tag leaves out.
 // It does not count TRUNCATE or DROP TABLE.
@@ -160,9 +159,7 @@ JOIN pg_class c ON (c.oid = target.oid AND c.relkind <> 'p')
 WHERE target.oid = to_regclass($1)
 GROUP BY n.nspname, target.relname`
 
-// countRemoved counts the rows of the tables a TRUNCATE or DROP TABLE
-// removes, before the statement runs. A table that was never analyzed is
-// counted with count(*).
+// PostgreSQL reports reltuples = -1 before a table is analyzed.
 func countRemoved(ctx context.Context, tx pgx.Tx, tables []policy.Table) ([]TableChange, error) {
 	var changes []TableChange
 	for _, table := range tables {

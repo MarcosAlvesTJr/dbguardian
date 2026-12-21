@@ -5,7 +5,6 @@ import (
 	"io"
 )
 
-// rule decides about one Bash command; cwd is the directory it runs in.
 type rule func(command, cwd string) Decision
 
 var rules = []rule{psqlRule, commitRule}

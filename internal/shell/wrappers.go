@@ -30,8 +30,6 @@ func (w *walker) compose(args []Word, c ctx) error {
 	return w.unknown("docker-compose", args)
 }
 
-// containerExec handles docker exec and docker compose exec: the next word after
-// the options is the container or service, and the rest is the command.
 func (w *walker) containerExec(args []Word, opts optionSet, c ctx) error {
 	i, ok := skipOptions(args, opts)
 	if !ok {
@@ -63,7 +61,6 @@ func (w *walker) env(args []Word, c ctx) error {
 	return w.run(args[i:], c)
 }
 
-// timeout takes a DURATION argument after its options.
 func (w *walker) timeout(args []Word, c ctx) error {
 	i, ok := skipOptions(args, timeoutOptions)
 	if !ok {

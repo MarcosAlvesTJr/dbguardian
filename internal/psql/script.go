@@ -14,9 +14,7 @@ var (
 	psetOptions  = []string{"format", "border", "tuples_only", "null", "expanded"}
 )
 
-// checkScript splits a psql script into SQL statements and meta-commands, the way
-// psql reads them, and checks each statement with policy.Check. Semicolons,
-// backslashes and comment markers inside quotes or comments have no effect.
+// psql ignores semicolons, backslashes, and comment markers inside quotes or comments.
 func checkScript(script string) error {
 	var (
 		stmt  strings.Builder
@@ -95,9 +93,7 @@ func checkScript(script string) error {
 	return nil
 }
 
-// metaEnd returns where the meta-command that starts with the backslash at
-// s[i] ends its arguments, and where lexing resumes. A meta-command runs to the
-// end of the line, or to a \\ separator after which SQL continues.
+// A psql meta-command runs to the end of the line or a \\ separator.
 func metaEnd(s string, i int) (int, int) {
 	for j := i + 1; j < len(s); j++ {
 		if s[j] == '\n' {
@@ -146,9 +142,7 @@ func checkMeta(text string) (bool, error) {
 	return false, fmt.Errorf("meta-command \\%s is not allowed", name)
 }
 
-// splitMeta splits the text after a backslash into the command name and the arguments.
-// A name is a run of letters and underscores (lo_import), or a single other
-// character such as ! or ?.
+// psql meta-command names use letters and underscores, or one symbol such as ! or ?.
 func splitMeta(text string) (string, string) {
 	if text == "" {
 		return "", ""
@@ -163,7 +157,6 @@ func splitMeta(text string) (string, string) {
 	return text[:n], text[n:]
 }
 
-// lineCommentEnd returns the index of the newline that ends the comment at s[i].
 func lineCommentEnd(s string, i int) int {
 	if end := strings.IndexByte(s[i:], '\n'); end >= 0 {
 		return i + end
@@ -171,8 +164,7 @@ func lineCommentEnd(s string, i int) int {
 	return len(s)
 }
 
-// blockCommentEnd returns the index after the block comment at s[i]. Block
-// comments nest in psql.
+// Block comments nest in psql.
 func blockCommentEnd(s string, i int) int {
 	depth := 0
 	for j := i; j < len(s); {
@@ -193,8 +185,7 @@ func blockCommentEnd(s string, i int) int {
 	return len(s)
 }
 
-// quotedEnd returns the index after the quoted text that opens at s[i]. A doubled
-// quote is an escaped quote. In an E-string a backslash escapes the next character.
+// A doubled quote is an escaped quote. In an E-string a backslash escapes the next character.
 func quotedEnd(s string, i int, quote byte, backslashEscapes bool) int {
 	for j := i + 1; j < len(s); j++ {
 		switch {
@@ -211,9 +202,7 @@ func quotedEnd(s string, i int, quote byte, backslashEscapes bool) int {
 	return len(s)
 }
 
-// dollarTag returns the opening tag of a dollar-quoted string at s[i], such as $$ or
-// $body$, or an empty string when there is none. A tag cannot start with a digit,
-// because $1 is a parameter.
+// A dollar-quote tag cannot start with a digit because $1 is a parameter.
 func dollarTag(s string, i int) string {
 	j := i + 1
 	if j < len(s) && isDigit(s[j]) {
@@ -228,7 +217,6 @@ func dollarTag(s string, i int) string {
 	return ""
 }
 
-// precededByName reports whether s[i] continues a name, such as the E in abcE'x'.
 func precededByName(s string, i int) bool {
 	return i > 0 && (isTagChar(s[i-1]) || s[i-1] == '$')
 }

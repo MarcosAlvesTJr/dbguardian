@@ -27,7 +27,7 @@ const (
 	maxWriteLockWait = 2 * time.Second
 )
 
-// Result describes what was written.
+// Result reports emitted rows and, for a write, the transaction's changes.
 type Result struct {
 	Rows int
 	// Cut says why the output stopped before the last row, or is empty.

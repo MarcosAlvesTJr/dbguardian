@@ -48,7 +48,6 @@ type Stdin struct {
 	Word Word
 }
 
-// ctx is what a command inherits from the commands and redirects around it.
 type ctx struct {
 	container bool
 	stdin     Stdin
@@ -230,7 +229,6 @@ func (w *walker) run(words []Word, c ctx) error {
 	return w.unknown(name, args)
 }
 
-// Commands that never run their arguments as a command, so the program in an argument is only text.
 var nonExecuting = map[string]bool{
 	"echo": true, "printf": true, "git": true, "gh": true, "grep": true, "egrep": true, "fgrep": true,
 	"rg": true, "man": true, "which": true, "whereis": true, "type": true,

@@ -46,8 +46,7 @@ func (f *connectionFlags) register(cmd *cobra.Command, forAdd bool) {
 	}
 }
 
-// apply copies the flags that were given into settings and profile. For add,
-// every flag counts, including defaults.
+// On add, default flag values are applied too.
 func (f *connectionFlags) apply(cmd *cobra.Command, s *connection.Settings, p *connection.Profile, cwd string, all bool) error {
 	given := func(name string) bool { return all || cmd.Flags().Changed(name) }
 	if given("host") {

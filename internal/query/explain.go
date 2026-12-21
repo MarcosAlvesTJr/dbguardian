@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// maxSteps is how many of the most expensive plan steps a CostError lists.
 const maxSteps = 3
 
 type planNode struct {
@@ -116,7 +115,6 @@ func describeStep(st step) string {
 	return fmt.Sprintf("%s, cost %s, %s rows", label, formatNumber(st.cost), formatNumber(n.PlanRows))
 }
 
-// formatNumber rounds to a whole number and groups digits by thousands.
 func formatNumber(f float64) string {
 	digits := strconv.FormatFloat(f, 'f', 0, 64)
 	var b strings.Builder

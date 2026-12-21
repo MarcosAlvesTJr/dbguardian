@@ -14,7 +14,6 @@ type Word struct {
 	Raw     string
 }
 
-// textContext decides which characters are special in a piece of text.
 type textContext int
 
 const (

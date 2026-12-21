@@ -107,7 +107,6 @@ func parseArgs(args []shell.Word) ([]source, error) {
 				letter := letters[j]
 				switch {
 				case strings.IndexByte(shortValueOptions, letter) >= 0:
-					// The value is the rest of the cluster (-cSELECT) or the next argument (-c SELECT).
 					value := shell.Word{Value: letters[j+1:], Literal: true, Raw: letters[j+1:]}
 					if j+1 == len(letters) {
 						var err error
@@ -140,9 +139,6 @@ func parseArgs(args []shell.Word) ([]source, error) {
 	return sources, nil
 }
 
-// optionValue returns the value of an option: the text after "=" for a long
-// option written that way, or else the next argument. It returns the index of
-// the last argument it used.
 func optionValue(args []shell.Word, i int, option, inline string, hasInline bool) (shell.Word, int, error) {
 	if hasInline {
 		return shell.Word{Value: inline, Literal: true, Raw: inline}, i, nil
@@ -153,7 +149,6 @@ func optionValue(args []shell.Word, i int, option, inline string, hasInline bool
 	return args[i+1], i + 1, nil
 }
 
-// scriptOf returns the label used in deny reasons and the SQL that one source runs.
 func scriptOf(src source, inv shell.Invocation, cwd string) (string, string, error) {
 	if src.flag == 'c' {
 		if !src.value.Literal {

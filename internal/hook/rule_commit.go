@@ -21,7 +21,6 @@ func commitRule(command, _ string) Decision {
 	return Decision{}
 }
 
-// commitReason returns why a dbguardian call needs the user's approval, or "".
 // Flags end at "--": after it, "--commit" is SQL.
 func commitReason(args []shell.Word) string {
 	if len(args) == 0 {
