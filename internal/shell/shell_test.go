@@ -85,6 +85,11 @@ func TestFind(t *testing.T) {
 
 		{"variable command with psql text", `$CMD -c "SELECT 1"; echo psql`, 0, true, "not literal"},
 		{"variable command without psql", `$CMD -c "SELECT 1"`, 0, true, "not literal"},
+		{"assembled psql name", `P=ps; ${P}ql -c "DROP TABLE t"`, 0, true, "command name is not literal"},
+		{"assembled psql name in wrapper", `P=ps; docker exec db ${P}ql -c "DROP TABLE t"`, 0, true, "command name is not literal"},
+		{"dynamic shell script", `sh -c "$SCRIPT"`, 0, true, "script is not literal"},
+		{"dynamic eval script", `eval "$SCRIPT"`, 0, true, "eval argument is not literal"},
+		{"variable data argument", `echo "$MESSAGE"`, 0, false, ""},
 
 		{"unparsable with psql", `psql -c "SELECT 1" &&& (`, 0, true, "cannot parse"},
 		{"unparsable without psql", `ls -la (`, 0, false, ""},

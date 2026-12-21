@@ -39,6 +39,7 @@ func TestCommitRule(t *testing.T) {
 		{"in a heredoc script", "bash <<'EOF'\ndbguardian query --commit 'DELETE FROM t WHERE id = 1'\nEOF", Ask, "applies a database write"},
 		{"variable argument", `dbguardian query $FLAGS "DELETE FROM t WHERE id = 1"`, Ask, "not literal"},
 		{"variable subcommand", `dbguardian $SUB --commit`, Ask, "not literal"},
+		{"dynamic executable", `G=db; ${G}guardian query --commit "DELETE FROM t WHERE id = 1"`, Ask, "cannot rule out dbguardian query --commit"},
 		{"unknown wrapper", `nohup dbguardian query --commit "DELETE FROM t WHERE id = 1"`, Ask, "nohup"},
 		{"other subcommand", `dbguardian connection list`, Allow, ""},
 		{"commit flag of another command", `git commit -m "dbguardian query --commit"`, Allow, ""},
@@ -62,6 +63,7 @@ func TestDecideTakesTheStrictestRule(t *testing.T) {
 		{"nothing to check", `ls -la`, Allow},
 		{"ask only", `dbguardian query --commit "DELETE FROM t WHERE id = 1"`, Ask},
 		{"deny wins over ask", `dbguardian query --commit "DELETE FROM t WHERE id = 1"; psql -c "DROP TABLE t"`, Deny},
+		{"unresolved command is denied", `P=ps; ${P}ql -c "DROP TABLE t"`, Deny},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
