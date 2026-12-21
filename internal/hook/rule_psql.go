@@ -13,7 +13,7 @@ func psqlRule(command, cwd string) Decision {
 	calls, err := shell.Find(command, "psql")
 	if err != nil {
 		if errors.Is(err, shell.ErrUnresolvedExecution) {
-			return deny("cannot rule out a psql call: " + err.Error())
+			return deny("this command may run psql (" + err.Error() + ")")
 		}
 		return deny(err.Error())
 	}

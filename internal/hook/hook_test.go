@@ -39,7 +39,7 @@ func TestCommitRule(t *testing.T) {
 		{"in a heredoc script", "bash <<'EOF'\ndbguardian query --commit 'DELETE FROM t WHERE id = 1'\nEOF", Ask, "applies a database write"},
 		{"variable argument", `dbguardian query $FLAGS "DELETE FROM t WHERE id = 1"`, Ask, "not literal"},
 		{"variable subcommand", `dbguardian $SUB --commit`, Ask, "not literal"},
-		{"dynamic executable", `G=db; ${G}guardian query --commit "DELETE FROM t WHERE id = 1"`, Ask, "cannot rule out dbguardian query --commit"},
+		{"dynamic executable", `G=db; ${G}guardian query --commit "DELETE FROM t WHERE id = 1"`, Ask, "this command may apply a database write"},
 		{"unknown wrapper", `nohup dbguardian query --commit "DELETE FROM t WHERE id = 1"`, Ask, "nohup"},
 		{"other subcommand", `dbguardian connection list`, Allow, ""},
 		{"commit flag of another command", `git commit -m "dbguardian query --commit"`, Allow, ""},
