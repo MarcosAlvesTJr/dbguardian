@@ -8,7 +8,7 @@ func (w *walker) shell(args []Word, c ctx) error {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if !a.Literal {
-			return w.opaque(a.Raw, "the shell arguments are not literal")
+			return w.unresolved("the shell arguments are not literal")
 		}
 		if a.Value == "-" || (a.Value == "--" && i+1 == len(args)) {
 			break
@@ -26,7 +26,7 @@ func (w *walker) shell(args []Word, c ctx) error {
 			}
 			script := args[i+1]
 			if !script.Literal {
-				return w.opaque(script.Raw, "the script is not literal")
+				return w.unresolved("the script is not literal")
 			}
 			return w.parseAndWalk(script.Value, c)
 		}
@@ -41,7 +41,7 @@ func (w *walker) stdinShellScript(c ctx) error {
 	switch c.stdin.Kind {
 	case StdinHeredoc, StdinHereString:
 		if !c.stdin.Word.Literal {
-			return w.opaque(c.stdin.Word.Raw, "the shell script is not literal")
+			return w.unresolved("the shell script is not literal")
 		}
 		return w.parseAndWalk(c.stdin.Word.Value, ctx{container: c.container, stdin: Stdin{Kind: StdinShellScript}})
 	case StdinPipe:
@@ -56,7 +56,7 @@ func (w *walker) eval(args []Word, c ctx) error {
 	values := make([]string, 0, len(args))
 	for _, a := range args {
 		if !a.Literal {
-			return w.opaque(a.Raw, "the eval argument is not literal")
+			return w.unresolved("the eval argument is not literal")
 		}
 		values = append(values, a.Value)
 	}

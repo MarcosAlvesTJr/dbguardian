@@ -3,6 +3,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -10,6 +11,9 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 )
+
+// ErrUnresolvedExecution means a shell expansion can choose a command or script at runtime.
+var ErrUnresolvedExecution = errors.New("cannot resolve shell execution")
 
 // Invocation is one call of the program found in a command line.
 type Invocation struct {
@@ -94,6 +98,10 @@ func (w *walker) opaque(text, reason string) error {
 		return fmt.Errorf("cannot check the %s call because %s", w.program, reason)
 	}
 	return nil
+}
+
+func (w *walker) unresolved(reason string) error {
+	return fmt.Errorf("%w: %s", ErrUnresolvedExecution, reason)
 }
 
 func (w *walker) stmts(list []*syntax.Stmt, c ctx) error {
@@ -185,7 +193,7 @@ func (w *walker) run(words []Word, c ctx) error {
 		return nil
 	}
 	if !words[0].Literal {
-		return w.opaque(w.src, "the command name is not literal")
+		return w.unresolved("the command name is not literal")
 	}
 	name := path.Base(words[0].Value)
 	args := words[1:]

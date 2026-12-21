@@ -75,16 +75,16 @@ func TestFind(t *testing.T) {
 		{"sh -lc", `sh -lc "psql -c 'SELECT 1'"`, 1, false, ""},
 		{"sh -c inside docker exec", `docker exec db sh -c "psql -c 'SELECT 1'"`, 1, false, ""},
 		{"sh -c without psql", `sh -c "ls -la"`, 0, false, ""},
-		{"sh -c not literal without psql", `sh -c "$CMD"`, 0, false, ""},
+		{"sh -c not literal without psql", `sh -c "$CMD"`, 0, true, "not literal"},
 		{"sh -c not literal with psql", `sh -c "$(psql -c 'SELECT 1')"`, 0, true, "not literal"},
 		{"sh -c script that does not parse with psql", `sh -c "psql -c ('"`, 0, true, "parsed"},
 		{"sh script file is not read", `sh ./run.sh`, 0, false, ""},
 		{"eval", `eval "psql -c 'SELECT 1'"`, 1, false, ""},
-		{"eval not literal", `eval "$CMD"`, 0, false, ""},
+		{"eval not literal", `eval "$CMD"`, 0, true, "not literal"},
 		{"eval not literal with psql", `eval "$(psql -c 'SELECT 1')"`, 0, true, "not literal"},
 
 		{"variable command with psql text", `$CMD -c "SELECT 1"; echo psql`, 0, true, "not literal"},
-		{"variable command without psql", `$CMD -c "SELECT 1"`, 0, false, ""},
+		{"variable command without psql", `$CMD -c "SELECT 1"`, 0, true, "not literal"},
 
 		{"unparsable with psql", `psql -c "SELECT 1" &&& (`, 0, true, "cannot parse"},
 		{"unparsable without psql", `ls -la (`, 0, false, ""},
@@ -283,7 +283,7 @@ func TestFindOtherProgram(t *testing.T) {
 		{"bash <<'EOF'\ndbguardian query --commit 'DELETE FROM t WHERE id = 1'\nEOF", 1, ""},
 		{`psql -c "SELECT 1"`, 0, ""},
 		{`nohup dbguardian query --commit "DELETE FROM t WHERE id = 1"`, 0, "dbguardian passed to nohup cannot be checked"},
-		{`$CMD query --commit "DELETE FROM t WHERE id = 1"; echo dbguardian`, 0, "cannot check the dbguardian call"},
+		{`$CMD query --commit "DELETE FROM t WHERE id = 1"; echo dbguardian`, 0, "command name is not literal"},
 	}
 	for _, tc := range cases {
 		calls, err := Find(tc.cmd, "dbguardian")
